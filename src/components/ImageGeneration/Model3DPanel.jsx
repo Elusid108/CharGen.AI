@@ -26,7 +26,7 @@ export default function Model3DPanel() {
             <Box size={18} className="text-cyan-400" />
             3D models
           </h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-2xl">
+          <p className="text-xs text-slate-400 mt-1 max-w-2xl">
             Tripo jobs only run when you confirm a dialog — never from Generate All Images. Pick a game
             (textured, rig-ready) or print (untextured, detailed) mesh; rigging, animation clips, LODs and
             exports live in the 3D Studio.

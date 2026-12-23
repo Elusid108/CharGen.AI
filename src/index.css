@@ -26,6 +26,18 @@
   ::selection {
     @apply bg-blue-500/30;
   }
+
+  /* Keyboard focus is always visible; mouse clicks stay clean. */
+  :focus-visible {
+    @apply outline-none ring-2 ring-blue-500/70 ring-offset-1 ring-offset-slate-950;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
 @layer components {
@@ -48,15 +60,30 @@
   }
 
   .btn-secondary {
-    @apply px-4 py-2 bg-slate-800 hover:bg-slate-700 
+    @apply px-4 py-2 bg-slate-800 hover:bg-slate-700
            text-slate-300 rounded-lg font-medium transition-all
-           border border-slate-700;
+           border border-slate-700
+           disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-slate-800;
   }
 
   .btn-danger {
-    @apply px-4 py-2 bg-red-600/10 hover:bg-red-600/20 
+    @apply px-4 py-2 bg-red-600/10 hover:bg-red-600/20
            text-red-400 rounded-lg font-medium transition-all
-           border border-red-900/30;
+           border border-red-900/30
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  .btn-ghost {
+    @apply px-3 py-1.5 text-slate-400 hover:text-white hover:bg-slate-800
+           rounded-lg text-sm transition-all
+           disabled:opacity-50 disabled:cursor-not-allowed;
+  }
+
+  /* Small icon-only button with a usable hit area. Always pair with aria-label. */
+  .btn-icon {
+    @apply inline-flex items-center justify-center p-1.5 rounded-md text-slate-400
+           hover:text-white hover:bg-slate-800 transition-colors
+           disabled:opacity-40 disabled:cursor-not-allowed;
   }
 
   .btn-generate {
@@ -72,7 +99,7 @@
   }
 
   .nav-item {
-    @apply w-full text-left px-6 py-3 text-sm font-medium transition-all
+    @apply w-full text-left px-5 py-2 text-sm font-medium transition-all
            flex items-center gap-3 border-l-2;
   }
 
@@ -93,6 +120,13 @@
     box-shadow: 0 0 8px rgba(59, 130, 246, 0.5);
   }
   input[type=range]::-webkit-slider-runnable-track {
+    @apply w-full h-1 bg-slate-700 rounded;
+  }
+  input[type=range]::-moz-range-thumb {
+    @apply h-4 w-4 rounded-full bg-blue-500 cursor-pointer border-0;
+    box-shadow: 0 0 8px rgba(59, 130, 246, 0.5);
+  }
+  input[type=range]::-moz-range-track {
     @apply w-full h-1 bg-slate-700 rounded;
   }
 

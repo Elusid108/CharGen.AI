@@ -36,11 +36,11 @@ export default function ContextPanel({ contextInfo }) {
         {/* Quick Stats */}
         {contextInfo.stats && (
           <div className="p-4 bg-slate-800/30 rounded-lg border border-slate-700/50">
-            <h4 className="text-slate-500 font-bold mb-3 text-xs uppercase tracking-wide">Quick Stats</h4>
+            <h4 className="text-slate-400 font-bold mb-3 text-xs uppercase tracking-wide">Quick Stats</h4>
             <div className="space-y-2">
               {contextInfo.stats.map((stat, i) => (
                 <div key={i} className="flex justify-between text-xs">
-                  <span className="text-slate-500">{stat.label}</span>
+                  <span className="text-slate-400">{stat.label}</span>
                   <span className="text-slate-300 font-medium">{stat.value}</span>
                 </div>
               ))}

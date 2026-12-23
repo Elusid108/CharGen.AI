@@ -23,7 +23,7 @@ export default function ViewportToolbar({ files, viewKey, onViewKey, settings, o
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-slate-800 bg-slate-900/80">
       <div className="flex flex-wrap items-center gap-1 flex-1 min-w-0" data-testid="view-chips">
-        {files.length === 0 ? <span className="text-xs text-slate-500">No files yet</span> : null}
+        {files.length === 0 ? <span className="text-xs text-slate-400">No files yet</span> : null}
         {files.map((f) => (
           <button
             key={f.key}
@@ -52,7 +52,7 @@ export default function ViewportToolbar({ files, viewKey, onViewKey, settings, o
           <input type="range" min={0.3} max={2.5} step={0.1} value={settings.exposure ?? 1} onChange={(e) => set({ exposure: Number(e.target.value) })} className="w-16" />
         </label>
         <Tool title="Frame model (F)" onClick={onFrame}><Frame size={15} /></Tool>
-        <Tool title="Snapshot (PNG)" onClick={onSnapshot}><Camera size={15} /></Tool>
+        <Tool title="Snapshot (JPG)" onClick={onSnapshot}><Camera size={15} /></Tool>
       </div>
     </div>
   )

@@ -7,7 +7,7 @@ import { MESH_PROFILES } from '../../utils/meshProfiles'
 function Stat({ label, value, mono = true }) {
   return (
     <div className="min-w-0">
-      <p className="text-[10px] uppercase tracking-wide text-slate-500">{label}</p>
+      <p className="text-[11px] uppercase tracking-wide text-slate-400">{label}</p>
       <p className={`text-xs text-slate-200 truncate ${mono ? 'font-mono tabular-nums' : ''}`}>{value}</p>
     </div>
   )

@@ -14,6 +14,7 @@ import HistoryPanel from './components/CharacterSheet/HistoryPanel'
 import { FORM_TAB_IDS } from './data/sheetTabs'
 import SettingsPanel from './components/shared/SettingsPanel'
 import ToastContainer from './components/shared/ToastContainer'
+import { ConfirmHost } from './hooks/useConfirm'
 import { useCharacterStore } from './hooks/useCharacter'
 import { useUiStore, isFullBleedTab } from './hooks/useUi'
 import { resumeInFlightTripoJobs, refreshTripoBalanceSilent } from './utils/tripoJobs'
@@ -32,10 +33,14 @@ export default function App() {
   const settingsReady = useCharacterStore(s => s.settingsReady)
   const [showSettings, setShowSettings] = useState(false)
 
+  // First launch: open Settings once so the key field is easy to find. It can always be closed;
+  // the Header shows a banner while no key is saved.
+  const [promptedForKey, setPromptedForKey] = useState(false)
   useEffect(() => {
-    if (!settingsReady) return
+    if (!settingsReady || promptedForKey) return
+    setPromptedForKey(true)
     if (!apiKey?.trim()) setShowSettings(true)
-  }, [settingsReady, apiKey])
+  }, [settingsReady, apiKey, promptedForKey])
 
   useEffect(() => {
     if (!apiKey?.trim()) return
@@ -70,6 +75,7 @@ export default function App() {
           currentTab={currentTab}
           onToggleSidebar={toggleSidebar}
           sidebarOpen={sidebarOpen}
+          onOpenSettings={() => setShowSettings(true)}
         />
 
         <div className="flex-1 overflow-hidden flex">
@@ -80,7 +86,7 @@ export default function App() {
             </div>
           ) : (
             <>
-              <div className="flex-1 overflow-y-auto p-4 md:p-8 pb-32">
+              <div className="flex-1 overflow-y-auto p-4 md:p-6 lg:p-8 pb-24">
                 {isFormTab && (
                   <CharacterForm
                     section={currentTab}
@@ -103,11 +109,8 @@ export default function App() {
       </main>
 
       {/* Settings Modal */}
-      {showSettings && (
-        <SettingsPanel onClose={() => {
-          if (apiKey) setShowSettings(false)
-        }} />
-      )}
+      {showSettings && <SettingsPanel onClose={() => setShowSettings(false)} />}
+      <ConfirmHost />
     </div>
   )
 }

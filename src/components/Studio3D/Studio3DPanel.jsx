@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { KeyRound } from 'lucide-react'
+import { KeyRound, PanelLeft, PanelRight, X } from 'lucide-react'
+import { isAnyModalOpen } from '../shared/Modal'
+import { confirmAction } from '../../hooks/useConfirm'
 import { useCharacterStore } from '../../hooks/useCharacter'
 import { useUiStore } from '../../hooks/useUi'
 import { useToastStore } from '../../hooks/useToast'
@@ -159,9 +161,11 @@ export default function Studio3DPanel() {
     if (!c.length) setPlayback(null)
   }, [])
 
+  const [drawer, setDrawer] = useState(null)
   const handleSelect = useCallback((target) => {
     setSelected(target)
     setSettings((s) => ({ ...s, gizmoMode: null }))
+    setDrawer(null)
   }, [])
 
   const handleSnapshot = () => {
@@ -175,7 +179,13 @@ export default function Studio3DPanel() {
 
   const handleDelete = async (assetId) => {
     if (!selected) return
-    if (!window.confirm('Delete this 3D version and every file stored for it? This cannot be undone.')) return
+    const ok = await confirmAction({
+      title: 'Delete this 3D version?',
+      message: 'Every file stored for this version (mesh, rig, clips, exports) is removed from this browser. This cannot be undone.',
+      confirmLabel: 'Delete',
+      danger: true,
+    })
+    if (ok !== 'confirm') return
     await deleteModelVersion({ slot: selected.slot, outfitId: selected.outfitId, assetId })
     if (assetId === selected.assetId) setSelected(null)
   }
@@ -185,6 +195,7 @@ export default function Studio3DPanel() {
     const onKey = (e) => {
       const tag = e.target?.tagName
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || e.target?.isContentEditable) return
+      if (isAnyModalOpen() || exportOpen) return
       if (e.metaKey || e.ctrlKey || e.altKey) return
       const k = e.key.toLowerCase()
       if (k === 'g') setSettings((s) => ({ ...s, gizmoMode: s.gizmoMode === 'translate' ? null : 'translate' }))
@@ -200,16 +211,20 @@ export default function Studio3DPanel() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [clips.length, playback?.playing, playback?.clip])
+  }, [clips.length, playback?.playing, playback?.clip, exportOpen])
 
   const sourceReady = useCallback((slot, outfitId) => meshSourceReady(slot, outfitId, { generatedImages, wardrobe }), [generatedImages, wardrobe])
   const hasSkeleton = !!(stats && stats.skinned > 0)
 
   return (
     <div className="h-full flex min-w-0 bg-slate-950" data-testid="studio3d">
-      <aside className="w-64 border-r border-slate-800 bg-slate-900/60 shrink-0 hidden md:flex flex-col min-h-0">
-        <div className="px-3 py-2 border-b border-slate-800">
-          <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Assets</p>
+      {drawer ? (
+        <div className={`fixed inset-0 z-30 bg-black/60 ${drawer === 'assets' ? 'md:hidden' : 'lg:hidden'}`} onClick={() => setDrawer(null)} aria-hidden="true" />
+      ) : null}
+      <aside className={`w-64 border-r border-slate-800 bg-slate-900 md:bg-slate-900/60 shrink-0 flex-col min-h-0 ${drawer === 'assets' ? 'flex fixed inset-y-0 left-0 z-40' : 'hidden'} md:static md:z-auto md:flex`}>
+        <div className="px-3 py-2 border-b border-slate-800 flex items-center justify-between">
+          <p className="text-[11px] uppercase tracking-widest text-slate-400 font-bold">Assets</p>
+          <button type="button" className="btn-icon md:hidden" onClick={() => setDrawer(null)} aria-label="Close assets"><X size={14} /></button>
         </div>
         <div className="flex-1 min-h-0">
           <AssetList
@@ -224,6 +239,15 @@ export default function Studio3DPanel() {
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0 min-h-0">
+        <div className="flex lg:hidden items-center gap-2 px-2 py-1.5 border-b border-slate-800 bg-slate-900/60">
+          <button type="button" className="btn-ghost text-xs flex items-center gap-1.5 md:hidden" onClick={() => setDrawer('assets')}>
+            <PanelLeft size={14} /> Assets
+          </button>
+          <span className="text-xs text-slate-400 truncate flex-1">{record ? `${record.slot}${record.profile ? ` · ${record.profile}` : ''}` : 'No asset selected'}</span>
+          <button type="button" className="btn-secondary text-xs px-3 py-1.5 flex items-center gap-1.5" onClick={() => setDrawer('actions')} data-testid="open-actions">
+            <PanelRight size={14} /> Actions &amp; export
+          </button>
+        </div>
         {!tripoApiKey ? (
           <div className="px-3 py-1.5 text-[11px] text-amber-300 bg-amber-950/30 border-b border-amber-900/50 flex items-center gap-2">
             <KeyRound size={12} /> Add a Tripo API key in Settings to generate, rig, animate or convert. Viewing stored meshes works without it.
@@ -273,7 +297,12 @@ export default function Studio3DPanel() {
         <StatsPanel record={record} stats={src ? stats : null} viewKey={viewKey} />
       </div>
 
-      <aside className="w-72 border-l border-slate-800 bg-slate-900/60 shrink-0 hidden lg:block min-h-0">
+      <aside className={`w-72 max-w-[90vw] border-l border-slate-800 bg-slate-900 lg:bg-slate-900/60 shrink-0 min-h-0 ${drawer === 'actions' ? 'flex flex-col fixed inset-y-0 right-0 z-40' : 'hidden'} lg:static lg:z-auto lg:block`}>
+        <div className="flex lg:hidden items-center justify-between px-3 py-2 border-b border-slate-800">
+          <p className="text-[11px] uppercase tracking-widest text-slate-400 font-bold">Actions</p>
+          <button type="button" className="btn-icon" onClick={() => setDrawer(null)} aria-label="Close actions"><X size={14} /></button>
+        </div>
+        <div className="flex-1 min-h-0 lg:h-full">
         <ActionRail
           record={record}
           target={selected}
@@ -295,6 +324,7 @@ export default function Studio3DPanel() {
           onDelete={(assetId) => void handleDelete(assetId)}
           onRefreshBalance={() => void refreshTripoBalanceSilent()}
         />
+        </div>
       </aside>
 
       {overlays}

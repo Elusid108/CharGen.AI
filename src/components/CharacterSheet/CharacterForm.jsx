@@ -70,10 +70,10 @@ export default function CharacterForm({ section, onContextChange }) {
 
   return (
     <div className="max-w-5xl mx-auto animate-fade-in">
-      <div className="mb-8 flex justify-between items-end border-b border-slate-700 pb-4">
-        <div>
-          <h2 className="text-2xl font-bold text-white mb-1">{sectionData.label}</h2>
-          <p className="text-slate-400 text-sm">{sectionData.description}</p>
+      <div className="mb-6 flex flex-wrap justify-between items-end gap-3 border-b border-slate-700 pb-4">
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 className="sr-only">{sectionData.label}</h2>
+          <p className="text-slate-300 text-sm">{sectionData.description}</p>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
           {section === 'psychology' && (

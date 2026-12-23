@@ -1,6 +1,6 @@
 # CharGen.AI - Universal Character Engine
 
-**v1.12.0** — a client-side character workshop for humans, aliens, monsters, and everything in between. Fill a detailed sheet, generate a consistent identity lock and derived views, write a backstory that is not a résumé, then text the character. The **3D Studio** turns the T-pose lock, mannequin, a wardrobe look, or a text prompt into a Tripo mesh, rigs and animates it, previews everything in a three.js viewport, and exports engine-ready bundles. **Motion Studio** compiles the same sheet into a timed, hardware-agnostic expression and gesture script for an animatronic rig.
+**v1.12.1** — a client-side character workshop for humans, aliens, monsters, and everything in between. Fill a detailed sheet, generate a consistent identity lock and derived views, write a backstory that is not a résumé, then text the character. The **3D Studio** turns the T-pose lock, mannequin, a wardrobe look, or a text prompt into a Tripo mesh, rigs and animates it, previews everything in a three.js viewport, and exports engine-ready bundles. **Motion Studio** compiles the same sheet into a timed, hardware-agnostic expression and gesture script for an animatronic rig.
 
 ## Features
 
@@ -34,11 +34,11 @@ Identity is a **front T-pose lock** (3:4, underwear). Side, back, profile, and m
 Old library saves: a former 16:9 T-pose sheet is still treated as a leftover turnaround (not shown). Generate a new front lock, then side and back. A single stored profile is copied into both Canonical and Thirst slots.
 
 ### 3D Studio (Images or Text → Mesh → Rig → Clips → Export)
-A top-level tab with an asset list, a **three.js viewport**, and an action rail. Tripo jobs **never** run from Generate All Images or from adding a wardrobe look — every billed call starts from an options dialog that shows the credit estimate against your live balance.
+A top-level tab with an asset list, a **three.js viewport**, and an action rail (a drawer on narrow windows). Tripo jobs **never** run from Generate All Images or from adding a wardrobe look — every billed call starts from an options dialog that shows the credit estimate against your live balance.
 
 - **Sources**: turnaround lock (front T-pose plus side/back → multiview), mannequin (image), any wardrobe look (image), or a **Concept** prompt (text-to-model). Entry cards live in the Generation Studio and the Wardrobe; the `+` beside each source in the Studio does the same
-- **Mesh profiles**: **Animation / game** (textured PBR, detailed texture, align-to-image, rig-ready) or **3D print** (untextured, detailed geometry). Every option (model version H3.1 / H3.0 / H2.5 / P1 low-poly / P2 quad, texture + geometry quality, face limit, quad, orientation, seed) stays editable in the dialog
-- **Viewport**: orbit / pan / zoom, move / rotate / scale gizmo with snap (G / R / S, Esc, F to frame), wireframe, skeleton overlay, grid, exposure, PNG snapshot. The transform is saved per asset version. Stats show triangles, vertices, W×H×D, bones, file size, model, profile, and credits spent
+- **Mesh profiles**: **Animation / game** (textured PBR, detailed texture, align-to-image, rig-ready) or **3D print** (untextured, detailed geometry). The dialog shows only the profile and texture switch up front; every other option (model version H3.1 / H3.0 / H2.5 / P1 low-poly / P2 quad, texture + geometry quality, face limit, quad, orientation, seed) sits under **Advanced options**, and the cost, balance and confirm buttons stay pinned at the bottom
+- **Viewport**: orbit / pan / zoom, move / rotate / scale gizmo with snap (G / R / S, Esc, F to frame), wireframe, skeleton overlay, grid, exposure, JPG snapshot. The transform is saved per asset version. Stats show triangles, vertices, W×H×D, bones, file size, model, profile, and credits spent
 - **Animation bar**: clip picker, play / pause / stop, scrub, speed 0.25–2×, loop
 - **Rig**: free rig-check first, then biped / quadruped / hexapod / octopod / avian / serpentine / aquatic rigs with the **Mixamo** or Tripo skeleton spec, GLB or FBX output. Not riggable = nothing charged
 - **Animate**: Tripo's preset clips (idle, walk, run, turn, jump, climb, dive, slash, shoot, hurt, fall, plus quadruped / hexapod / octopod / serpentine / aquatic gaits), up to five per job, each a playable GLB
@@ -131,7 +131,7 @@ npm run dev
 
 The app is at `http://localhost:5173/CharGen.AI/`.
 
-On first launch, enter your Google AI API key. It is stored in IndexedDB and only sent to Google’s API. Add a Tripo key in Settings if you want 3D.
+On first launch Settings opens so you can paste your Google AI API key. It is stored in IndexedDB and only sent to Google’s API. You can close Settings and build or roll sheets without a key; a banner reminds you that images, backstories and chat need one. Add a Tripo key in Settings if you want 3D.
 
 ### Build for production
 

@@ -9,7 +9,8 @@ export const FULL_BLEED_TABS = ['chat', 'studio3d']
 
 export const useUiStore = create((set) => ({
   currentTab: 'identity',
-  sidebarOpen: true,
+  /** Docked on wide screens; below lg the sidebar is an overlay and starts closed. */
+  sidebarOpen: typeof window === 'undefined' ? true : window.innerWidth >= 1024,
   /** { slot, outfitId, assetId, fileKey? } the Studio should select on its next render. */
   studioFocus: null,
 

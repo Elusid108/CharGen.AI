@@ -5,6 +5,8 @@ import {
   Ghost, Eye, BookMarked
 } from 'lucide-react'
 import { useCharacterStore } from '../../hooks/useCharacter'
+import { confirmAction } from '../../hooks/useConfirm'
+import ImageLightbox from '../shared/ImageLightbox'
 import { useToastStore } from '../../hooks/useToast'
 import { getAllCharacters, deleteCharacter, deleteMultipleCharacters, saveCharacter, getModelBlobsForCharacter } from '../../utils/db'
 import { downloadImage, base64ToDataUrl, generateId, inferImageMime, extensionForImageMime, stripBase64Prefix } from '../../utils/imageUtils'
@@ -90,7 +92,8 @@ export default function LibraryPanel() {
   }
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this character?')) return
+    const ok = await confirmAction({ title: 'Delete this character?', message: 'It is removed from the library with its images and 3D models. This cannot be undone.', confirmLabel: 'Delete', danger: true })
+    if (ok !== 'confirm') return
     try {
       await deleteCharacter(id)
       setCharacters(prev => prev.filter(c => c.id !== id))
@@ -115,7 +118,8 @@ export default function LibraryPanel() {
   }
 
   const handleBulkDelete = async () => {
-    if (!window.confirm(`Delete ${selectedIds.size} characters?`)) return
+    const ok = await confirmAction({ title: `Delete ${selectedIds.size} characters?`, message: 'They are removed from the library with their images and 3D models. This cannot be undone.', confirmLabel: 'Delete', danger: true })
+    if (ok !== 'confirm') return
     try {
       await deleteMultipleCharacters(Array.from(selectedIds))
       setCharacters(prev => prev.filter(c => !selectedIds.has(c.id)))
@@ -246,7 +250,7 @@ export default function LibraryPanel() {
       <div className="flex flex-wrap gap-3 items-center">
         {/* Search */}
         <div className="relative flex-1 min-w-[200px]">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
@@ -280,13 +284,19 @@ export default function LibraryPanel() {
         <div className="flex bg-slate-800 rounded-lg border border-slate-700">
           <button
             onClick={() => setViewMode('grid')}
-            className={`p-2 ${viewMode === 'grid' ? 'text-blue-400' : 'text-slate-500'}`}
+            aria-label="Grid view"
+            aria-pressed={viewMode === 'grid'}
+            title="Grid view"
+            className={`p-2 ${viewMode === 'grid' ? 'text-blue-400' : 'text-slate-400'}`}
           >
             <Grid size={14} />
           </button>
           <button
             onClick={() => setViewMode('list')}
-            className={`p-2 ${viewMode === 'list' ? 'text-blue-400' : 'text-slate-500'}`}
+            aria-label="List view"
+            aria-pressed={viewMode === 'list'}
+            title="List view"
+            className={`p-2 ${viewMode === 'list' ? 'text-blue-400' : 'text-slate-400'}`}
           >
             <List size={14} />
           </button>
@@ -295,7 +305,10 @@ export default function LibraryPanel() {
         {/* Selection toggle */}
         <button
           onClick={() => { setSelectionMode(!selectionMode); setSelectedIds(new Set()) }}
-          className={`p-2 rounded-lg border transition-colors ${selectionMode ? 'bg-purple-600/20 border-purple-500/50 text-purple-400' : 'border-slate-700 text-slate-500 hover:text-white'}`}
+          aria-label="Select several characters"
+          aria-pressed={selectionMode}
+          title="Select several characters"
+          className={`p-2 rounded-lg border transition-colors ${selectionMode ? 'bg-purple-600/20 border-purple-500/50 text-purple-400' : 'border-slate-700 text-slate-400 hover:text-white'}`}
         >
           <CheckSquare size={14} />
         </button>
@@ -309,10 +322,10 @@ export default function LibraryPanel() {
           </button>
           <span className="text-xs text-purple-200">{selectedIds.size} selected</span>
           <div className="flex-1" />
-          <button onClick={handleBulkDownload} className="p-2 hover:bg-purple-500/20 rounded text-purple-200">
+          <button onClick={handleBulkDownload} aria-label="Download selected" title="Download selected" className="p-2 hover:bg-purple-500/20 rounded text-purple-200">
             <Download size={14} />
           </button>
-          <button onClick={handleBulkDelete} className="p-2 hover:bg-red-500/20 rounded text-red-300">
+          <button onClick={handleBulkDelete} aria-label="Delete selected" title="Delete selected" className="p-2 hover:bg-red-500/20 rounded text-red-300">
             <Trash2 size={14} />
           </button>
         </div>
@@ -321,11 +334,11 @@ export default function LibraryPanel() {
       {/* Empty State */}
       {filteredCharacters.length === 0 ? (
         <div className="text-center py-20">
-          <Ghost size={48} className="mx-auto text-slate-700 mb-4" />
+          <Ghost size={48} className="mx-auto text-slate-400 mb-4" />
           <h3 className="text-lg font-medium text-slate-400">
             {characters.length === 0 ? 'Library is empty' : 'No matches found'}
           </h3>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="text-sm text-slate-400 mt-1">
             {characters.length === 0
               ? 'Create characters and save them to build your collection.'
               : 'Try adjusting your search or filters.'
@@ -363,19 +376,7 @@ export default function LibraryPanel() {
         </div>
       )}
 
-      {/* Fullscreen Modal */}
-      {fullscreenImage && (
-        <div
-          className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4 cursor-zoom-out"
-          onClick={() => setFullscreenImage(null)}
-        >
-          <img
-            src={base64ToDataUrl(fullscreenImage)}
-            className="max-w-full max-h-full object-contain rounded-lg shadow-2xl border border-slate-700"
-          />
-          <p className="absolute bottom-8 text-slate-500 text-sm">Click anywhere to close</p>
-        </div>
-      )}
+      <ImageLightbox src={fullscreenImage ? base64ToDataUrl(fullscreenImage) : null} onClose={() => setFullscreenImage(null)} />
     </div>
   )
 }
@@ -424,17 +425,17 @@ function CharacterCard({ char, selectionMode, isSelected, onSelect, onDelete, on
       {/* Details */}
       <div className="p-4">
         <div className="flex justify-between items-center mb-2">
-          <span className="text-xs text-slate-500 font-mono">
+          <span className="text-xs text-slate-400 font-mono">
             {new Date(char.timestamp || 0).toLocaleDateString()}
           </span>
           <div className="flex gap-1">
             {attrs.mbti && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-blue-900/30 text-blue-400 border border-blue-900/50">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-blue-900/30 text-blue-400 border border-blue-900/50">
                 {attrs.mbti}
               </span>
             )}
             {attrs.alignment && (
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-400">
+              <span className="text-[11px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-400">
                 {attrs.alignment.split(' ')[0]}
               </span>
             )}
@@ -483,7 +484,7 @@ function CharacterListItem({ char, selectionMode, isSelected, onSelect, onDelete
         {thumb ? (
           <img src={base64ToDataUrl(thumb)} alt="" className="w-full h-full object-cover object-top" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-slate-700">
+          <div className="w-full h-full flex items-center justify-center text-slate-400">
             <BookMarked size={16} />
           </div>
         )}
@@ -491,17 +492,19 @@ function CharacterListItem({ char, selectionMode, isSelected, onSelect, onDelete
 
       <div className="flex-1 min-w-0">
         <p className="text-sm text-white font-medium truncate">{char.name || 'Unnamed'}</p>
-        <p className="text-xs text-slate-500">{attrs.archetype || 'Unknown'} {attrs.species ? `\u2022 ${attrs.species}` : ''}</p>
+        <p className="text-xs text-slate-400">{attrs.archetype || 'Unknown'} {attrs.species ? `\u2022 ${attrs.species}` : ''}</p>
       </div>
 
-      <span className="text-xs text-slate-600 font-mono shrink-0">
+      <span className="text-xs text-slate-400 font-mono shrink-0">
         {new Date(char.timestamp || 0).toLocaleDateString()}
       </span>
 
       {!selectionMode && (
         <button
           onClick={(e) => { e.stopPropagation(); onDelete() }}
-          className="p-2 text-slate-600 hover:text-red-400 transition-colors shrink-0"
+          aria-label={`Delete ${char.name || 'character'}`}
+          title="Delete"
+          className="p-2 text-slate-400 hover:text-red-400 transition-colors shrink-0"
         >
           <Trash2 size={14} />
         </button>

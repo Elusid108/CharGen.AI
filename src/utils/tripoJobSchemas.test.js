@@ -9,9 +9,28 @@ import {
   jobCallArgs,
   jobValuesError,
   convertOptionsFromValues,
+  splitAdvancedFields,
+  changedAdvancedCount,
 } from './tripoJobSchemas'
 
 describe('tripoJobSchemas', () => {
+  it('keeps the mesh dialog short: only profile and texture are basic for image sources', () => {
+    const ctx = { slot: 'mannequin', source: 'image' }
+    const v = defaultJobValues('mesh', ctx, { profile: 'print' })
+    const { basic, advanced } = splitAdvancedFields(visibleFields('mesh', v, ctx))
+    expect(basic.map((f) => f.id)).toEqual(['profile', 'texture'])
+    expect(advanced.map((f) => f.id)).toContain('modelSeed')
+    expect(changedAdvancedCount('mesh', v, ctx)).toBe(0)
+    expect(changedAdvancedCount('mesh', { ...v, quad: true }, ctx)).toBe(1)
+  })
+
+  it('convert keeps format, animation and print height basic', () => {
+    const ctx = { hasRig: true }
+    const v = applyJobValue('convert', defaultJobValues('convert', ctx), 'format', 'STL')
+    const { basic } = splitAdvancedFields(visibleFields('convert', v, ctx))
+    expect(basic.map((f) => f.id)).toEqual(['format', 'heightMm'])
+  })
+
   it('has a schema for every job kind', () => {
     expect(Object.keys(JOB_OPTION_SCHEMAS).sort()).toEqual(['complete', 'convert', 'decimate', 'mesh', 'print', 'retarget', 'rig', 'segment', 'texture'])
   })

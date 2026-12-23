@@ -3,6 +3,8 @@ import {
   Shirt, Plus, Trash2, Wand2, Download, Shuffle, X, Maximize2,
 } from 'lucide-react'
 import { useCharacterStore } from '../../hooks/useCharacter'
+import { confirmAction } from '../../hooks/useConfirm'
+import ImageLightbox from '../shared/ImageLightbox'
 import { useToastStore } from '../../hooks/useToast'
 import { generateImage as callGenerateImage, buildImagePrompt } from '../../utils/api'
 import { getImageEndpointForModel } from '../../utils/models'
@@ -249,7 +251,7 @@ export default function WardrobePanel() {
           <p className="text-slate-400 text-sm">
             Stack named looks from individual items — type, material, color, and where it sits.
             {' '}
-            <span className="text-slate-500">
+            <span className="text-slate-400">
               Uses the mannequin pose when one exists. Presentation is {presentationMode === 'thirst' ? 'Thirst' : 'Canonical'} (set on the Profile card).
               3D models are a separate button on each look — adding or generating a 2D outfit never spends Tripo credits.
             </span>
@@ -270,7 +272,7 @@ export default function WardrobePanel() {
           seed={imagePrefs?.seed ?? 0}
           onChange={(next) => patchImagePrefs({ seed: next })}
         />
-        <p className="text-[11px] text-slate-500 mt-2">
+        <p className="text-[11px] text-slate-400 mt-2">
           Same seed as Generation Studio. Saved with the character.
         </p>
       </div>
@@ -317,7 +319,7 @@ export default function WardrobePanel() {
 
           <div className="space-y-3 mb-4">
             {(formDraft.items || []).length === 0 && (
-              <p className="text-xs text-slate-500 py-4 text-center border border-dashed border-slate-700 rounded-lg">
+              <p className="text-xs text-slate-400 py-4 text-center border border-dashed border-slate-700 rounded-lg">
                 Click + to stack garments, accessories, and where they sit.
               </p>
             )}
@@ -341,9 +343,9 @@ export default function WardrobePanel() {
 
       {wardrobe.length === 0 && !showForm ? (
         <div className="text-center py-16">
-          <Shirt size={48} className="mx-auto text-slate-700 mb-4" />
+          <Shirt size={48} className="mx-auto text-slate-400 mb-4" />
           <p className="text-slate-400 text-lg">No outfits yet</p>
-          <p className="text-slate-600 text-sm mt-1">
+          <p className="text-slate-400 text-sm mt-1">
             Hit Random Outfit, or build a look from stacked items
           </p>
         </div>
@@ -357,7 +359,17 @@ export default function WardrobePanel() {
                 outfit={{ ...migrated, id: outfit.id, image: outfit.image, name: outfit.name }}
                 isGenerating={generatingId === outfit.id}
                 onGenerate={() => handleGenerateOutfit({ ...migrated, id: outfit.id, image: outfit.image, name: outfit.name })}
-                onDelete={() => {
+                onDelete={async () => {
+                  const has3d = !!useCharacterStore.getState().generatedModels?.outfits?.[outfit.id]
+                  const ok = await confirmAction({
+                    title: `Delete "${outfit.name || 'this outfit'}"?`,
+                    message: has3d
+                      ? 'The outfit, its image and every 3D model made from it are removed. This cannot be undone.'
+                      : 'The outfit and its image are removed. This cannot be undone.',
+                    confirmLabel: 'Delete',
+                    danger: true,
+                  })
+                  if (ok !== 'confirm') return
                   removeOutfit(outfit.id)
                   addToast('Outfit removed', 'info')
                 }}
@@ -391,19 +403,7 @@ export default function WardrobePanel() {
         </div>
       )}
 
-      {fullscreenImage && (
-        <div
-          className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4 cursor-zoom-out"
-          onClick={() => setFullscreenImage(null)}
-        >
-          <img
-            src={base64ToDataUrl(fullscreenImage)}
-            className="max-w-full max-h-full object-contain rounded-lg shadow-2xl border border-slate-700"
-            alt=""
-          />
-          <p className="absolute bottom-8 text-slate-500 text-sm">Click anywhere to close</p>
-        </div>
-      )}
+      <ImageLightbox src={fullscreenImage ? base64ToDataUrl(fullscreenImage) : null} onClose={() => setFullscreenImage(null)} />
 
       {overlays}
     </div>
@@ -416,7 +416,7 @@ function DiceButton({ label, onClick }) {
       type="button"
       onClick={onClick}
       aria-label={`Randomize ${label}`}
-      className="shrink-0 p-1 rounded-md text-slate-500 hover:text-indigo-300 hover:bg-slate-800/80"
+      className="shrink-0 p-1 rounded-md text-slate-400 hover:text-indigo-300 hover:bg-slate-800/80"
     >
       <Shuffle size={12} />
     </button>
@@ -428,8 +428,8 @@ function OutfitItemRow({ index, item, onChange, onDice, onRemove }) {
   return (
     <div className="rounded-lg border border-slate-700 bg-slate-950/50 p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-bold text-slate-500 uppercase">Item {index + 1}</span>
-        <button type="button" onClick={onRemove} className="text-slate-500 hover:text-red-400" aria-label="Remove item">
+        <span className="text-[11px] font-bold text-slate-400 uppercase">Item {index + 1}</span>
+        <button type="button" onClick={onRemove} className="text-slate-400 hover:text-red-400" aria-label="Remove item">
           <Trash2 size={14} />
         </button>
       </div>
@@ -569,11 +569,13 @@ function OutfitCard({ outfit, isGenerating, onGenerate, onDelete, onDownload, on
               alt=""
               className="absolute inset-0 w-full h-full object-contain"
             />
-            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+            <div className="absolute top-2 right-2 opacity-70 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex items-center gap-2">
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onFullscreen() }}
                 className="p-2 bg-black/60 rounded-lg text-white"
+                aria-label="View full size"
+                title="View full size"
               >
                 <Maximize2 size={16} />
               </button>
@@ -581,13 +583,15 @@ function OutfitCard({ outfit, isGenerating, onGenerate, onDelete, onDownload, on
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onDownload() }}
                 className="p-2 bg-black/60 rounded-lg text-white"
+                aria-label="Download image"
+                title="Download"
               >
                 <Download size={16} />
               </button>
             </div>
           </>
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-700">
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
             <Shirt size={32} className="mb-2" />
             <p className="text-xs">Not generated</p>
           </div>
@@ -603,12 +607,12 @@ function OutfitCard({ outfit, isGenerating, onGenerate, onDelete, onDownload, on
       <div className="p-4 space-y-3">
         <div className="flex justify-between items-center gap-2">
           <h4 className="font-bold text-white truncate">{outfit.name}</h4>
-          <span className="text-[10px] bg-amber-900/30 text-amber-400 px-2 py-0.5 rounded-full border border-amber-900/50 shrink-0">
+          <span className="text-[11px] bg-amber-900/30 text-amber-400 px-2 py-0.5 rounded-full border border-amber-900/50 shrink-0">
             {outfit.styleTag}
           </span>
         </div>
 
-        <div className="text-xs text-slate-500 space-y-0.5">
+        <div className="text-xs text-slate-400 space-y-0.5">
           {items.length === 0 ? (
             <p>No items</p>
           ) : (
@@ -631,6 +635,8 @@ function OutfitCard({ outfit, isGenerating, onGenerate, onDelete, onDownload, on
           <button
             type="button"
             onClick={onDelete}
+            aria-label="Delete outfit"
+            title="Delete outfit"
             className="py-2 px-3 bg-red-600/10 hover:bg-red-600/20 text-red-400 rounded-lg text-xs transition-colors"
           >
             <Trash2 size={12} />

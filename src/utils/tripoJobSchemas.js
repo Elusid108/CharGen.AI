@@ -50,33 +50,33 @@ const isImageSource = (_, ctx) => ctx?.source === 'image'
 export const JOB_OPTION_SCHEMAS = {
   mesh: {
     fields: [
-      { id: 'profile', type: 'radio', label: 'Mesh profile', options: PROFILE_IDS.map((id) => opt(id, MESH_PROFILES[id].label, MESH_PROFILES[id].hint)) },
+      { id: 'profile', type: 'radio', inline: true, label: 'Mesh profile', options: PROFILE_IDS.map((id) => opt(id, MESH_PROFILES[id].label, MESH_PROFILES[id].hint)) },
       { id: 'prompt', type: 'textarea', label: 'Prompt', placeholder: 'A stylised robot fox with brass joints, full body, neutral pose', visibleWhen: (_, ctx) => ctx?.slot === 'concept' },
       { id: 'negativePrompt', type: 'text', label: 'Negative prompt', placeholder: 'blurry, extra limbs', visibleWhen: (_, ctx) => ctx?.slot === 'concept' },
-      { id: 'model', type: 'select', label: 'Model version', options: MODEL_IDS.map((id) => opt(id, TRIPO_MODELS[id].label, TRIPO_MODELS[id].hint)) },
+      { id: 'model', advanced: true, type: 'select', label: 'Model version', options: MODEL_IDS.map((id) => opt(id, TRIPO_MODELS[id].label, TRIPO_MODELS[id].hint)) },
       { id: 'texture', type: 'toggle', label: 'Texture / PBR', hint: 'Off = untextured geometry (cheaper, what a printer needs).', visibleWhen: (v) => !isLowPoly(v) },
-      { id: 'textureQuality', type: 'radio', label: 'Texture quality', inline: true, options: TEXTURE_QUALITIES.map((q) => opt(q, q)), visibleWhen: (v) => !isLowPoly(v) && v.texture !== false },
-      { id: 'geometryQuality', type: 'radio', label: 'Geometry quality', inline: true, options: GEOMETRY_QUALITIES.map((q) => opt(q, q)), visibleWhen: (v) => !isLowPoly(v) },
-      { id: 'faceLimit', type: 'range', label: 'Face limit', step: 500, visibleWhen: isLowPoly, range: (v) => TRIPO_MODELS[v.model]?.faceLimit || { min: 1000, max: 20000 } },
-      { id: 'quad', type: 'toggle', label: 'Quad topology', hint: 'Quad-dominant output for sculpting / subdivision.', visibleWhen: (v) => !isLowPoly(v) },
-      { id: 'orientation', type: 'select', label: 'Orientation', options: ORIENTATIONS.map((o) => opt(o, o === 'align_image' ? 'Align to image' : 'Default')), visibleWhen: isImageSource },
-      { id: 'textureAlignment', type: 'select', label: 'Texture alignment', options: TEXTURE_ALIGNMENTS.map((o) => opt(o, o === 'original_image' ? 'Match source image' : 'Geometry')), visibleWhen: (v, ctx) => isImageSource(v, ctx) && v.texture !== false },
-      { id: 'autoSize', type: 'toggle', label: 'Auto size', hint: 'Scale the result to real-world size (metres).' },
-      { id: 'modelSeed', type: 'number', label: 'Model seed', placeholder: 'random', hint: 'Set a number to reproduce a shape.' },
+      { id: 'textureQuality', advanced: true, type: 'radio', label: 'Texture quality', inline: true, options: TEXTURE_QUALITIES.map((q) => opt(q, q)), visibleWhen: (v) => !isLowPoly(v) && v.texture !== false },
+      { id: 'geometryQuality', advanced: true, type: 'radio', label: 'Geometry quality', inline: true, options: GEOMETRY_QUALITIES.map((q) => opt(q, q)), visibleWhen: (v) => !isLowPoly(v) },
+      { id: 'faceLimit', advanced: true, type: 'range', label: 'Face limit', step: 500, visibleWhen: isLowPoly, range: (v) => TRIPO_MODELS[v.model]?.faceLimit || { min: 1000, max: 20000 } },
+      { id: 'quad', advanced: true, type: 'toggle', label: 'Quad topology', hint: 'Quad-dominant output for sculpting / subdivision.', visibleWhen: (v) => !isLowPoly(v) },
+      { id: 'orientation', advanced: true, type: 'select', label: 'Orientation', options: ORIENTATIONS.map((o) => opt(o, o === 'align_image' ? 'Align to image' : 'Default')), visibleWhen: isImageSource },
+      { id: 'textureAlignment', advanced: true, type: 'select', label: 'Texture alignment', options: TEXTURE_ALIGNMENTS.map((o) => opt(o, o === 'original_image' ? 'Match source image' : 'Geometry')), visibleWhen: (v, ctx) => isImageSource(v, ctx) && v.texture !== false },
+      { id: 'autoSize', advanced: true, type: 'toggle', label: 'Auto size', hint: 'Scale the result to real-world size (metres).' },
+      { id: 'modelSeed', advanced: true, type: 'number', label: 'Model seed', placeholder: 'random', hint: 'Set a number to reproduce a shape.' },
     ],
   },
   texture: {
     fields: [
       { id: 'prompt', type: 'textarea', label: 'Texture prompt', placeholder: 'Weathered brass, matte black rubber joints, glowing cyan eyes' },
       { id: 'textureQuality', type: 'radio', label: 'Texture quality', inline: true, options: TEXTURE_QUALITIES.map((q) => opt(q, q)) },
-      { id: 'textureAlignment', type: 'select', label: 'Texture alignment', options: TEXTURE_ALIGNMENTS.map((o) => opt(o, o === 'original_image' ? 'Match source image' : 'Geometry')) },
+      { id: 'textureAlignment', advanced: true, type: 'select', label: 'Texture alignment', options: TEXTURE_ALIGNMENTS.map((o) => opt(o, o === 'original_image' ? 'Match source image' : 'Geometry')) },
     ],
   },
   rig: {
     fields: [
       { id: 'rigType', type: 'select', label: 'Rig type', options: [opt('auto', 'Auto-detect (rig-check)'), ...RIG_TYPES.map((t) => opt(t, t))] },
       { id: 'spec', type: 'radio', label: 'Skeleton spec', inline: true, options: RIG_SPECS.map((s) => opt(s, s === 'mixamo' ? 'Mixamo (Unity / Unreal humanoid)' : 'Tripo')) },
-      { id: 'outFormat', type: 'radio', label: 'Rig output', inline: true, options: [opt('glb', 'GLB'), opt('fbx', 'FBX')] },
+      { id: 'outFormat', advanced: true, type: 'radio', label: 'Rig output', inline: true, options: [opt('glb', 'GLB'), opt('fbx', 'FBX')] },
     ],
   },
   retarget: {
@@ -88,18 +88,18 @@ export const JOB_OPTION_SCHEMAS = {
     fields: [
       { id: 'format', type: 'select', label: 'Format', options: CONVERT_FORMAT_IDS.map((id) => opt(id, CONVERT_FORMATS[id].label)) },
       { id: 'withAnimation', type: 'toggle', label: 'Include rig + animations', hint: 'Converts the rigged task instead of the raw mesh.', visibleWhen: (v, ctx) => !!ctx?.hasRig && ANIMATABLE_FORMATS.includes(v.format) },
-      { id: 'animateInPlace', type: 'toggle', label: 'Animate in place', visibleWhen: (v, ctx) => !!ctx?.hasRig && v.withAnimation && ANIMATABLE_FORMATS.includes(v.format) },
-      { id: 'fbxPreset', type: 'select', label: 'FBX preset', options: [opt('none', 'Generic'), opt('mixamo', 'Mixamo (Unity / Unreal)')], visibleWhen: (v) => v.format === 'FBX' },
-      { id: 'textureSize', type: 'select', label: 'Texture size', options: [1024, 2048, 4096].map((n) => opt(String(n), `${n} px`)), visibleWhen: (v) => TEXTURED_FORMATS.includes(v.format) },
-      { id: 'textureFormat', type: 'select', label: 'Texture format', options: ['PNG', 'JPEG', 'WEBP'].map((f) => opt(f, f)), visibleWhen: (v) => TEXTURED_FORMATS.includes(v.format) },
+      { id: 'animateInPlace', advanced: true, type: 'toggle', label: 'Animate in place', visibleWhen: (v, ctx) => !!ctx?.hasRig && v.withAnimation && ANIMATABLE_FORMATS.includes(v.format) },
+      { id: 'fbxPreset', advanced: true, type: 'select', label: 'FBX preset', options: [opt('none', 'Generic'), opt('mixamo', 'Mixamo (Unity / Unreal)')], visibleWhen: (v) => v.format === 'FBX' },
+      { id: 'textureSize', advanced: true, type: 'select', label: 'Texture size', options: [1024, 2048, 4096].map((n) => opt(String(n), `${n} px`)), visibleWhen: (v) => TEXTURED_FORMATS.includes(v.format) },
+      { id: 'textureFormat', advanced: true, type: 'select', label: 'Texture format', options: ['PNG', 'JPEG', 'WEBP'].map((f) => opt(f, f)), visibleWhen: (v) => TEXTURED_FORMATS.includes(v.format) },
       { id: 'heightMm', type: 'number', label: 'Print height (mm)', min: 10, max: 1000, hint: 'Needs the mesh opened in the viewport once so its real height is known.', visibleWhen: (v) => PRINT_FORMATS.includes(v.format) },
-      { id: 'flattenBottom', type: 'toggle', label: 'Flatten bottom (+5)', visibleWhen: (v) => PRINT_FORMATS.includes(v.format) },
-      { id: 'pivotToCenterBottom', type: 'toggle', label: 'Pivot at centre-bottom (+5)', visibleWhen: (v) => PRINT_FORMATS.includes(v.format) },
-      { id: 'faceLimit', type: 'number', label: 'Face limit', placeholder: 'keep', min: 500, max: 500000 },
-      { id: 'quad', type: 'toggle', label: 'Quad topology (+5)' },
-      { id: 'packUv', type: 'toggle', label: 'Pack UVs (+5)', visibleWhen: (v) => TEXTURED_FORMATS.includes(v.format) },
-      { id: 'forceSymmetry', type: 'toggle', label: 'Force symmetry (+5)' },
-      { id: 'bake', type: 'toggle', label: 'Bake textures (+5)', visibleWhen: (v) => TEXTURED_FORMATS.includes(v.format) },
+      { id: 'flattenBottom', advanced: true, type: 'toggle', label: 'Flatten bottom (+5)', visibleWhen: (v) => PRINT_FORMATS.includes(v.format) },
+      { id: 'pivotToCenterBottom', advanced: true, type: 'toggle', label: 'Pivot at centre-bottom (+5)', visibleWhen: (v) => PRINT_FORMATS.includes(v.format) },
+      { id: 'faceLimit', advanced: true, type: 'number', label: 'Face limit', placeholder: 'keep', min: 500, max: 500000 },
+      { id: 'quad', advanced: true, type: 'toggle', label: 'Quad topology (+5)' },
+      { id: 'packUv', advanced: true, type: 'toggle', label: 'Pack UVs (+5)', visibleWhen: (v) => TEXTURED_FORMATS.includes(v.format) },
+      { id: 'forceSymmetry', advanced: true, type: 'toggle', label: 'Force symmetry (+5)' },
+      { id: 'bake', advanced: true, type: 'toggle', label: 'Bake textures (+5)', visibleWhen: (v) => TEXTURED_FORMATS.includes(v.format) },
     ],
   },
   decimate: {
@@ -229,6 +229,21 @@ export function visibleFields(kind, values, ctx = {}) {
   const schema = JOB_OPTION_SCHEMAS[kind]
   if (!schema) return []
   return schema.fields.filter((f) => !f.visibleWhen || f.visibleWhen(values, ctx))
+}
+
+/** Split visible fields into the always-shown set and the collapsible "Advanced" set. */
+export function splitAdvancedFields(fields) {
+  const basic = []
+  const advanced = []
+  for (const f of fields || []) (f.advanced ? advanced : basic).push(f)
+  return { basic, advanced }
+}
+
+/** How many advanced fields are switched away from their defaults (shown on the collapsed header). */
+export function changedAdvancedCount(kind, values, ctx = {}) {
+  const defaults = defaultJobValues(kind, ctx, values?.profile ? { profile: values.profile } : {})
+  const { advanced } = splitAdvancedFields(visibleFields(kind, values, ctx))
+  return advanced.filter((f) => f.type !== 'note' && String(values?.[f.id] ?? '') !== String(defaults[f.id] ?? '')).length
 }
 
 export function fieldOptions(field, ctx = {}) {

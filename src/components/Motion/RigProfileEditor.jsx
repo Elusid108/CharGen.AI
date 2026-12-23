@@ -3,6 +3,7 @@ import { Upload, Check, AlertTriangle, Trash2, X } from 'lucide-react'
 import { BUILTIN_RIG_PROFILES, validateRigProfile } from '../../data/rigProfiles'
 import { saveRigProfile, deleteRigProfile } from '../../utils/db'
 import { useToastStore } from '../../hooks/useToast'
+import { confirmAction } from '../../hooks/useConfirm'
 
 function stripBuiltin(profile) {
   const { builtin, updatedAt, ...rest } = profile
@@ -72,7 +73,7 @@ export default function RigProfileEditor({ customProfiles, onSaved, onDeleted, o
   }
 
   const handleDelete = async (profile) => {
-    if (!window.confirm(`Delete rig "${profile.name}"?`)) return
+    if ((await confirmAction({ title: `Delete rig "${profile.name}"?`, message: 'Motion scripts that used it keep their data.', confirmLabel: 'Delete', danger: true })) !== 'confirm') return
     try {
       await deleteRigProfile(profile.id)
       addToast('Rig deleted.', 'info')
@@ -86,7 +87,7 @@ export default function RigProfileEditor({ customProfiles, onSaved, onDeleted, o
     <div className="bg-slate-800/50 rounded-xl border border-slate-700 p-4 space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-sm font-semibold text-white">Rig profile editor</h3>
-        <button type="button" onClick={onClose} className="text-slate-500 hover:text-white">
+        <button type="button" onClick={onClose} className="text-slate-400 hover:text-white">
           <X size={16} />
         </button>
       </div>
@@ -94,7 +95,7 @@ export default function RigProfileEditor({ customProfiles, onSaved, onDeleted, o
       <div className="grid gap-3 md:grid-cols-[14rem_1fr]">
         <div className="space-y-3">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">Start from a preset</p>
+            <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-1">Start from a preset</p>
             <div className="space-y-1">
               {BUILTIN_RIG_PROFILES.map((p) => (
                 <button key={p.id} type="button" onClick={() => loadPreset(p)} className="w-full text-left text-xs px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 hover:border-orange-500/50">
@@ -105,14 +106,14 @@ export default function RigProfileEditor({ customProfiles, onSaved, onDeleted, o
           </div>
           {customProfiles.length > 0 && (
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-1">Your rigs</p>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400 mb-1">Your rigs</p>
               <div className="space-y-1">
                 {customProfiles.map((p) => (
                   <div key={p.id} className="flex items-center gap-1">
                     <button type="button" onClick={() => loadPreset(p)} className="flex-1 text-left text-xs px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-950 text-slate-300 hover:border-orange-500/50 truncate">
                       {p.name}
                     </button>
-                    <button type="button" onClick={() => handleDelete(p)} className="text-slate-500 hover:text-red-400 p-1" title="Delete rig">
+                    <button type="button" onClick={() => handleDelete(p)} className="text-slate-400 hover:text-red-400 p-1" title="Delete rig">
                       <Trash2 size={13} />
                     </button>
                   </div>

@@ -16,6 +16,7 @@ const ThreeViewport = forwardRef(function ThreeViewport(
   const [ready, setReady] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const [retry, setRetry] = useState(0)
   cbRef.current = { onTransformChange, onStats, onClips, onTick }
 
   useEffect(() => {
@@ -73,7 +74,7 @@ const ThreeViewport = forwardRef(function ThreeViewport(
     }
     // transform is applied at load time only; live edits go through setTransform below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, src, fileKey])
+  }, [ready, src, fileKey, retry])
 
   useEffect(() => {
     const api = apiRef.current
@@ -108,19 +109,25 @@ const ThreeViewport = forwardRef(function ThreeViewport(
     <div className="relative w-full h-full bg-[#0b1120]" data-testid="three-viewport">
       <div ref={hostRef} className="absolute inset-0" />
       {(!src && ready && !error) && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-600 pointer-events-none">
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400 pointer-events-none">
           <Box size={36} className="mb-2" />
           <p className="text-sm">{emptyHint || 'Select an asset to preview it here.'}</p>
         </div>
       )}
       {(loading || !ready) && !error && (
-        <div className="absolute inset-0 flex items-center justify-center bg-slate-950/40 pointer-events-none">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/40 pointer-events-none" role="status">
           <Loader2 className="animate-spin text-cyan-400" size={28} />
+          <p className="text-xs text-slate-300">{ready ? 'Loading model…' : 'Starting 3D viewport…'}</p>
         </div>
       )}
       {error && (
-        <div className="absolute inset-x-0 bottom-3 flex justify-center pointer-events-none">
-          <p className="text-xs text-red-300 bg-red-950/70 border border-red-800 rounded-lg px-3 py-1.5">{error}</p>
+        <div className="absolute inset-x-0 bottom-3 flex justify-center">
+          <p className="text-xs text-red-300 bg-red-950/70 border border-red-800 rounded-lg px-3 py-1.5 flex items-center gap-3" role="alert">
+            {error}
+            {ready ? (
+              <button type="button" className="underline hover:text-white" onClick={() => setRetry((n) => n + 1)}>Retry</button>
+            ) : null}
+          </p>
         </div>
       )}
     </div>
