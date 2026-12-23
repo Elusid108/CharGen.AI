@@ -2,6 +2,7 @@ import React, { useState, useRef } from 'react'
 import { Upload, Scan, Check, AlertTriangle, Image as ImageIcon } from 'lucide-react'
 import { useCharacterStore } from '../../hooks/useCharacter'
 import { useToastStore } from '../../hooks/useToast'
+import { confirmAction } from '../../hooks/useConfirm'
 import { analyzeImage } from '../../utils/api'
 import { buildAnalysisPrompt } from '../../utils/api'
 import { getNumericFieldIds } from '../../data/schemas'
@@ -30,11 +31,18 @@ export default function ImageAnalysis() {
       addToast('Please upload an image file', 'warning')
       return
     }
+    if (file.size > 20 * 1024 * 1024) {
+      addToast('That image is over 20 MB. Use a smaller file.', 'warning')
+      return
+    }
 
     try {
       const base64 = await fileToBase64(file)
       setUploadedBase64(base64)
-      setUploadedImage(URL.createObjectURL(file))
+      setUploadedImage((prev) => {
+        if (prev && prev.startsWith('blob:')) URL.revokeObjectURL(prev)
+        return URL.createObjectURL(file)
+      })
       setAnalysis(null)
       setError(null)
     } catch (e) {
@@ -107,6 +115,13 @@ export default function ImageAnalysis() {
 
   const handleApplyResults = async () => {
     if (!analysis) return
+    const count = Object.values(analysis).filter((v) => v !== '' && v != null && v !== 'N/A' && v !== 'empty').length
+    const ok = await confirmAction({
+      title: 'Apply to the current character?',
+      message: `${count} sheet field${count === 1 ? '' : 's'} will be overwritten${uploadedBase64 ? ', and this image becomes the profile image' : ''}. Locked fields are overwritten too.`,
+      confirmLabel: 'Apply',
+    })
+    if (ok !== 'confirm') return
 
     // Map analysis fields to character fields
     const updates = {}
@@ -141,10 +156,10 @@ export default function ImageAnalysis() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 animate-fade-in">
+    <div className="max-w-4xl mx-auto space-y-6 animate-fade-in">
       <div>
-        <h2 className="text-2xl font-bold text-white mb-1">Image Analysis</h2>
-        <p className="text-slate-400 text-sm">
+        <h2 className="sr-only">Image Analysis</h2>
+        <p className="text-slate-300 text-sm">
           Upload a character image and let AI analyze it to fill out the character sheet automatically.
         </p>
       </div>
@@ -156,6 +171,15 @@ export default function ImageAnalysis() {
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onClick={() => fileRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            fileRef.current?.click()
+          }
+        }}
+        role="button"
+        tabIndex={0}
+        aria-label="Upload a character image"
         className="border-2 border-dashed border-slate-700 rounded-xl p-8 text-center cursor-pointer hover:border-purple-500/50 hover:bg-purple-500/5 transition-all"
       >
         <input
@@ -176,11 +200,11 @@ export default function ImageAnalysis() {
           </div>
         ) : (
           <div className="space-y-3">
-            <Upload size={40} className="mx-auto text-slate-600" />
+            <Upload size={40} className="mx-auto text-slate-400" />
             <p className="text-slate-400">
               <span className="text-purple-400 font-medium">Click to upload</span> or drag and drop
             </p>
-            <p className="text-xs text-slate-600">PNG, JPG, WEBP up to 20MB</p>
+            <p className="text-xs text-slate-400">PNG, JPG, WEBP up to 20MB</p>
           </div>
         )}
       </div>
@@ -233,10 +257,10 @@ export default function ImageAnalysis() {
               if (!value || value === '' || value === 'N/A' || value === 'empty') return null
               return (
                 <div key={key} className="flex justify-between items-center p-2 bg-slate-800/50 rounded-lg border border-slate-700/50">
-                  <span className="text-xs text-slate-500 capitalize">
+                  <span className="text-xs text-slate-400 capitalize">
                     {key.replace(/_/g, ' ')}
                   </span>
-                  <span className="text-sm text-white font-medium text-right max-w-[60%] truncate">
+                  <span className="text-sm text-white font-medium text-right max-w-[60%] truncate" title={String(value)}>
                     {value}
                   </span>
                 </div>

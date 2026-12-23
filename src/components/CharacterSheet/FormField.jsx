@@ -8,6 +8,7 @@ export default function FormField({ field, value, onChange, onHover, onSelectOpt
   const isWide = field.type === 'range'
   const locked = useCharacterStore((s) => !!s.lockedFields[field.id])
   const toggleLock = useCharacterStore((s) => s.toggleLock)
+  const labelId = useId()
 
   return (
     <div
@@ -20,21 +21,23 @@ export default function FormField({ field, value, onChange, onHover, onSelectOpt
           onClick={() => toggleLock(field.id)}
           aria-pressed={locked}
           aria-label={locked ? `Unlock ${field.label}` : `Lock ${field.label}`}
+          title={locked ? 'Locked: Randomize keeps this value. Click to unlock.' : 'Lock this value so Randomize keeps it'}
           className="shrink-0 p-1 rounded-md hover:bg-slate-800/80 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/60"
         >
           {locked ? (
             <Lock size={14} className="text-amber-400" strokeWidth={2.25} />
           ) : (
-            <Unlock size={14} className="text-slate-500" strokeWidth={2} />
+            <Unlock size={14} className="text-slate-400" strokeWidth={2} />
           )}
         </button>
-        <span className="block text-xs font-bold text-slate-500 uppercase tracking-wider flex-1 min-w-0">
+        <span id={labelId} title={field.description || undefined} className="block text-xs font-bold text-slate-400 uppercase tracking-wider flex-1 min-w-0">
           {field.label}
         </span>
       </div>
 
       {field.type === 'select' && (
         <SelectField
+          labelId={labelId}
           field={field}
           value={value}
           onChange={onChange}
@@ -43,15 +46,15 @@ export default function FormField({ field, value, onChange, onHover, onSelectOpt
       )}
 
       {field.type === 'range' && (
-        <RangeField field={field} value={value} onChange={onChange} />
+        <RangeField labelId={labelId} field={field} value={value} onChange={onChange} />
       )}
 
       {field.type === 'text' && (
-        <TextField field={field} value={value} onChange={onChange} />
+        <TextField labelId={labelId} field={field} value={value} onChange={onChange} />
       )}
 
       {field.type === 'number' && (
-        <NumberField field={field} value={value} onChange={onChange} />
+        <NumberField labelId={labelId} field={field} value={value} onChange={onChange} />
       )}
     </div>
   )
@@ -90,7 +93,7 @@ function measureMenuPlacement(triggerEl, listEl) {
   }
 }
 
-function SelectField({ field, value, onChange, onOptionHover }) {
+function SelectField({ field, value, onChange, onOptionHover, labelId }) {
   const [isOpen, setIsOpen] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(-1)
   const [openUp, setOpenUp] = useState(false)
@@ -236,6 +239,7 @@ function SelectField({ field, value, onChange, onOptionHover }) {
         type="button"
         id={`${listId}-trigger`}
         aria-haspopup="listbox"
+        aria-labelledby={labelId ? `${labelId} ${listId}-trigger` : undefined}
         aria-expanded={isOpen}
         aria-controls={listId}
         {...(activeDescendant ? { 'aria-activedescendant': activeDescendant } : {})}
@@ -243,10 +247,10 @@ function SelectField({ field, value, onChange, onOptionHover }) {
         onKeyDown={handleButtonKeyDown}
         className="input-field w-full cursor-pointer pr-10 text-left flex items-center justify-between gap-2"
       >
-        <span className={value ? 'text-slate-200' : 'text-slate-500'}>{displayLabel}</span>
+        <span className={value ? 'text-slate-200' : 'text-slate-400'}>{displayLabel}</span>
         <ChevronDown
           size={14}
-          className={`shrink-0 text-slate-500 transition-transform ${isOpen ? 'rotate-180' : ''}`}
+          className={`shrink-0 text-slate-400 transition-transform ${isOpen ? 'rotate-180' : ''}`}
           aria-hidden
         />
       </button>
@@ -291,7 +295,7 @@ function SelectField({ field, value, onChange, onOptionHover }) {
   )
 }
 
-function RangeField({ field, value, onChange }) {
+function RangeField({ field, value, onChange, labelId }) {
   const min = field.min ?? 0
   const max = field.max ?? 100
   const currentValue = value ?? field.default ?? 50
@@ -301,14 +305,11 @@ function RangeField({ field, value, onChange }) {
   return (
     <div className="bg-slate-800/50 p-4 rounded-lg border border-slate-700">
       <div className="flex items-center justify-between mb-3">
-        <div className="flex gap-4 text-[10px] text-slate-600 uppercase font-bold tracking-widest">
-          <span>Low</span>
-        </div>
-        <span className="text-right">
+        <span className="text-right ml-auto">
           <span className="block text-lg font-bold text-blue-400 font-mono leading-tight">
             {bin.label}
           </span>
-          <span className="block text-[10px] text-slate-500 font-mono">{currentValue}%</span>
+          <span className="block text-[11px] text-slate-400 font-mono">{currentValue}%</span>
         </span>
       </div>
       <div className="relative">
@@ -318,6 +319,8 @@ function RangeField({ field, value, onChange }) {
           max={max}
           value={currentValue}
           onChange={(e) => onChange(parseInt(e.target.value))}
+          aria-labelledby={labelId}
+          aria-valuetext={`${bin.label}, ${currentValue}%`}
           className="w-full h-1"
         />
         {/* Track fill */}
@@ -326,7 +329,7 @@ function RangeField({ field, value, onChange }) {
           style={{ width: `${percent}%` }}
         />
       </div>
-      <div className="flex justify-between text-[10px] text-slate-600 uppercase font-bold tracking-widest mt-1">
+      <div className="flex justify-between text-[11px] text-slate-400 uppercase font-bold tracking-widest mt-1">
         <span>{min}</span>
         <span>{max}</span>
       </div>
@@ -334,10 +337,11 @@ function RangeField({ field, value, onChange }) {
   )
 }
 
-function TextField({ field, value, onChange }) {
+function TextField({ field, value, onChange, labelId }) {
   return (
     <input
       type="text"
+      aria-labelledby={labelId}
       value={value || ''}
       onChange={(e) => onChange(e.target.value)}
       placeholder={field.placeholder || ''}
@@ -346,10 +350,11 @@ function TextField({ field, value, onChange }) {
   )
 }
 
-function NumberField({ field, value, onChange }) {
+function NumberField({ field, value, onChange, labelId }) {
   return (
     <input
       type="number"
+      aria-labelledby={labelId}
       value={value === 0 ? 0 : value || ''}
       onChange={(e) => onChange(e.target.value ? parseInt(e.target.value, 10) : '')}
       placeholder={field.placeholder || ''}

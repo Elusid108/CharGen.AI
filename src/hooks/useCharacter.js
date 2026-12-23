@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { getDefaultCharacter, CHARACTER_SECTIONS, CHARACTER_SCHEMA_VERSION, emptyGeneratedImages, emptyImagePrefs, normalizeImagePrefs } from '../data/schemas'
+import { followBodyDefaults, normalizeBodyFields } from '../data/bodyPlans'
 import { correlateGenderExpression, correlateRomanticFromSexual } from '../data/options/priors'
 import {
   buildLocalRandomizedCharacter,
@@ -107,7 +108,8 @@ export function migrateSavedCharacter(saved) {
     images.tpose = null
   }
 
-  const attributes = { ...getDefaultCharacter(), ...(saved.attributes || {}) }
+  let attributes = { ...getDefaultCharacter(), ...(saved.attributes && typeof saved.attributes === 'object' ? saved.attributes : {}) }
+  if (version < 13) attributes = normalizeBodyFields(attributes)
   if (version < 5) {
     if (!attributes.gender_expression) {
       attributes.gender_expression = correlateGenderExpression(attributes.gender) || ''
@@ -181,6 +183,8 @@ export const useCharacterStore = create((set, get) => ({
   apiKey: '',
   tripoApiKey: '',
   tripoProxyUrl: '',
+  /** Settings switch: show adult content (Mature tab, Thirst, adult tones and heat). Default off. */
+  showMature: false,
   tripoBalance: null,
   tripoBusy: false,
   tripoBusyLabel: null,
@@ -209,14 +213,15 @@ export const useCharacterStore = create((set, get) => ({
   // Initialize - load API key and model prefs from IndexedDB
   initialize: async () => {
     try {
-      const [key, tripoKey, textModel, imageModel, tripoProxy] = await Promise.all([
+      const [key, tripoKey, textModel, imageModel, tripoProxy, showMature] = await Promise.all([
         getSetting('apiKey'),
         getSetting('tripoApiKey'),
         getSetting('selectedTextModel'),
         getSetting('selectedImageModel'),
         getSetting('tripoProxyUrl'),
+        getSetting('showMature'),
       ])
-      const updates = { settingsReady: true }
+      const updates = { settingsReady: true, showMature: showMature === true }
       if (key) updates.apiKey = key
       if (tripoKey) updates.tripoApiKey = tripoKey
       const proxyUrl = normalizeProxyUrl(tripoProxy)
@@ -252,6 +257,17 @@ export const useCharacterStore = create((set, get) => ({
   },
 
   setTripoBalance: (balance) => set({ tripoBalance: balance }),
+
+  setShowMature: async (on) => {
+    const next = !!on
+    set({ showMature: next })
+    if (!next) get().setPresentationMode('canonical')
+    try {
+      await saveSetting('showMature', next)
+    } catch (e) {
+      console.error('Failed to save mature setting:', e)
+    }
+  },
 
   setTripoProxyUrl: async (url) => {
     const next = normalizeProxyUrl(url)
@@ -330,16 +346,20 @@ export const useCharacterStore = create((set, get) => ({
 
   // Update a single field
   updateField: (fieldId, value) => {
-    set(state => ({
-      character: { ...state.character, [fieldId]: value }
-    }))
+    set(state => {
+      const next = { ...state.character, [fieldId]: value }
+      return { character: { ...next, ...followBodyDefaults(state.character, next, state.lockedFields) } }
+    })
   },
 
   // Update multiple fields at once
   updateFields: (updates) => {
-    set(state => ({
-      character: { ...state.character, ...updates }
-    }))
+    set(state => {
+      const next = { ...state.character, ...updates }
+      const follow = followBodyDefaults(state.character, next, state.lockedFields)
+      for (const id of Object.keys(updates)) delete follow[id]
+      return { character: { ...next, ...follow } }
+    })
   },
 
   // Set generated image

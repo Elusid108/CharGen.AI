@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
-import { X, Key, HardDrive, ExternalLink, RefreshCw, Box, Globe } from 'lucide-react'
+import { Key, HardDrive, ExternalLink, RefreshCw, Box, Globe, Eye, EyeOff, Settings as SettingsIcon } from 'lucide-react'
+import Modal from './Modal'
 import { useCharacterStore } from '../../hooks/useCharacter'
 import { useToastStore } from '../../hooks/useToast'
 import { getStorageEstimate } from '../../utils/db'
@@ -9,6 +10,32 @@ import { APP_VERSION } from '../../appVersion'
 import { refreshTripoBalanceSilent } from '../../utils/tripoJobs'
 import { formatCredits } from '../../utils/tripoCredits'
 import { getTripoBalance, normalizeProxyUrl, resolveTripoTransportStatus } from '../../utils/tripo'
+
+function SecretInput({ id, value, onChange, placeholder }) {
+  const [show, setShow] = useState(false)
+  return (
+    <div className="relative flex-1">
+      <input
+        id={id}
+        type={show ? 'text' : 'password'}
+        value={value}
+        onChange={onChange}
+        placeholder={placeholder}
+        autoComplete="off"
+        spellCheck={false}
+        className="input-field w-full pr-9"
+      />
+      <button
+        type="button"
+        onClick={() => setShow((x) => !x)}
+        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-white"
+        aria-label={show ? 'Hide key' : 'Show key'}
+      >
+        {show ? <EyeOff size={14} /> : <Eye size={14} />}
+      </button>
+    </div>
+  )
+}
 
 export default function SettingsPanel({ onClose }) {
   const apiKey = useCharacterStore(s => s.apiKey)
@@ -25,6 +52,8 @@ export default function SettingsPanel({ onClose }) {
   const setSelectedTextModel = useCharacterStore(s => s.setSelectedTextModel)
   const setSelectedImageModel = useCharacterStore(s => s.setSelectedImageModel)
   const refreshModels = useCharacterStore(s => s.refreshModels)
+  const showMature = useCharacterStore(s => s.showMature)
+  const setShowMature = useCharacterStore(s => s.setShowMature)
   const addToast = useToastStore(s => s.addToast)
 
   const [keyInput, setKeyInput] = useState(apiKey || '')
@@ -118,41 +147,36 @@ export default function SettingsPanel({ onClose }) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl p-6 max-w-lg w-full shadow-2xl max-h-[90vh] overflow-y-auto">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-bold text-white">Settings</h2>
-          {apiKey && (
-            <button onClick={onClose} className="text-slate-400 hover:text-white">
-              <X size={20} />
-            </button>
-          )}
-        </div>
-
+    <Modal
+      open
+      onClose={onClose}
+      title="Settings"
+      icon={<SettingsIcon size={18} className="text-slate-400" />}
+      testId="settings-modal"
+    >
         {/* API Key */}
         <div className="space-y-4 mb-8">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-400 uppercase tracking-wide">
+          <label htmlFor="settings-google-key" className="flex items-center gap-2 text-sm font-bold text-slate-400 uppercase tracking-wide">
             <Key size={14} />
             Google AI API Key
-          </div>
+          </label>
 
           {!apiKey && (
             <div className="p-3 bg-amber-900/20 border border-amber-900/30 rounded-lg">
-              <p className="text-amber-400 text-xs font-medium mb-1">API Key Required</p>
+              <p className="text-amber-400 text-xs font-medium mb-1">Needed for AI images and text</p>
               <p className="text-slate-400 text-xs">
-                CharGen.AI needs a Google AI API key to generate images and text.
+                You can build and roll character sheets without a key. Images, backstories, chat and image analysis need a Google AI API key.
                 Your key is stored locally in your browser and never sent anywhere except Google's API.
               </p>
             </div>
           )}
 
           <div className="flex gap-2">
-            <input
-              type="password"
+            <SecretInput
+              id="settings-google-key"
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
-              placeholder="Enter your Google AI API key..."
-              className="input-field flex-1"
+              placeholder="Paste your Google AI API key"
             />
             <button onClick={handleSaveKey} className="btn-primary text-sm px-4">
               Save
@@ -238,20 +262,19 @@ export default function SettingsPanel({ onClose }) {
 
         {/* Tripo API Key */}
         <div className="space-y-4 mb-8">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-400 uppercase tracking-wide">
+          <label htmlFor="settings-tripo-key" className="flex items-center gap-2 text-sm font-bold text-slate-400 uppercase tracking-wide">
             <Box size={14} />
             Tripo 3D API Key
-          </div>
-          <p className="text-xs text-slate-500">
+          </label>
+          <p className="text-xs text-slate-400">
             Separate from Google. Used only when you press a Generate 3D button. Stored locally in this browser.
           </p>
           <div className="flex gap-2">
-            <input
-              type="password"
+            <SecretInput
+              id="settings-tripo-key"
               value={tripoKeyInput}
               onChange={(e) => setTripoKeyInput(e.target.value)}
-              placeholder="Enter your Tripo API key..."
-              className="input-field flex-1"
+              placeholder="Paste your Tripo API key"
             />
             <button
               type="button"
@@ -260,16 +283,20 @@ export default function SettingsPanel({ onClose }) {
                   addToast('Please enter a Tripo API key', 'warning')
                   return
                 }
-                await setTripoApiKey(tripoKeyInput.trim())
-                addToast('Tripo API key saved', 'success')
                 setIsRefreshingTripo(true)
-                const bal = await refreshTripoBalanceSilent()
-                setIsRefreshingTripo(false)
-                if (!bal) addToast('Key saved, but balance could not be loaded', 'warning')
+                try {
+                  await setTripoApiKey(tripoKeyInput.trim())
+                  const bal = await refreshTripoBalanceSilent()
+                  if (bal) addToast(`Tripo key saved. ${formatCredits(bal.balance)} credits available.`, 'success')
+                  else addToast('Key saved, but Tripo did not answer. Check the key, or the proxy under Advanced.', 'warning', 6000)
+                } finally {
+                  setIsRefreshingTripo(false)
+                }
               }}
+              disabled={isRefreshingTripo}
               className="btn-primary text-sm px-4"
             >
-              Save
+              {isRefreshingTripo ? 'Checking…' : 'Save'}
             </button>
             {tripoApiKey && (
               <button
@@ -318,15 +345,17 @@ export default function SettingsPanel({ onClose }) {
         </div>
 
         {/* Tripo proxy */}
-        <div className="space-y-3 mb-8">
-          <div className="flex items-center gap-2 text-sm font-bold text-slate-400 uppercase tracking-wide">
+        <details className="mb-8 group" open={transportStatus === 'direct-blocked' && !!tripoApiKey}>
+          <summary className="flex items-center gap-2 text-sm font-bold text-slate-400 uppercase tracking-wide cursor-pointer select-none">
             <Globe size={14} />
-            Tripo proxy URL (optional)
-          </div>
-          <p className={`text-xs ${transportStatus === 'direct-blocked' ? 'text-amber-400' : 'text-slate-500'}`}>{transportCopy}</p>
+            Advanced: 3D connection
+          </summary>
+          <div className="space-y-3 mt-3">
+          <p className={`text-xs ${transportStatus === 'direct-blocked' ? 'text-amber-400' : 'text-slate-400'}`}>{transportCopy}</p>
           <div className="flex gap-2">
             <input
               type="url"
+              aria-label="Tripo proxy URL"
               value={proxyInput}
               onChange={(e) => setProxyInput(e.target.value)}
               placeholder="https://chargen-tripo-proxy.<account>.workers.dev"
@@ -344,9 +373,30 @@ export default function SettingsPanel({ onClose }) {
               {isTestingProxy ? 'Testing…' : 'Test'}
             </button>
           </div>
-          <p className="text-xs text-slate-500">
-            Tripo has no browser CORS. Deploy the Cloudflare Worker in <code className="text-slate-400">proxy/</code> (one <code className="text-slate-400">wrangler deploy</code>) and paste its URL here for the hosted build. Your key is sent per request and never stored on the Worker.
+          <p className="text-xs text-slate-400">
+            Browsers cannot call Tripo directly, so the hosted build needs a small relay. Tripo has no browser CORS. Deploy the Cloudflare Worker in <code className="text-slate-400">proxy/</code> (one <code className="text-slate-400">wrangler deploy</code>) and paste its URL here for the hosted build. Your key is sent per request and never stored on the Worker.
           </p>
+          </div>
+        </details>
+
+        {/* Content */}
+        <div className="space-y-2 mb-8">
+          <div className="text-sm font-bold text-slate-400 uppercase tracking-wide">Content</div>
+          <label className="flex items-start gap-3 p-3 bg-slate-800/50 border border-slate-700 rounded-lg cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={showMature}
+              onChange={(e) => void setShowMature(e.target.checked)}
+              data-testid="toggle-mature"
+            />
+            <span>
+              <span className="block text-sm text-slate-200">Include mature content</span>
+              <span className="block text-xs text-slate-400">
+                Shows the Mature / Adult sheet, the Thirst profile, romance and locker-room story tones, and Filthy chat heat. Off by default. Turning it off hides that data; nothing is deleted.
+              </span>
+            </span>
+          </label>
         </div>
 
         {/* Storage Info */}
@@ -372,20 +422,19 @@ export default function SettingsPanel({ onClose }) {
                   style={{ width: `${Math.min(storage.percentUsed, 100)}%` }}
                 />
               </div>
-              <p className="text-xs text-slate-500 mt-1">{storage.percentUsed}% used</p>
+              <p className="text-xs text-slate-400 mt-1">{storage.percentUsed}% used</p>
             </div>
           )}
 
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-slate-400">
             All data is stored locally in your browser using IndexedDB.
             Characters, images, 3D models, and settings persist between sessions.
           </p>
         </div>
 
-        <p className="text-[10px] text-slate-600 font-mono tabular-nums mt-6 text-center">
+        <p className="text-[11px] text-slate-400 font-mono tabular-nums mt-6 text-center">
           CharGen.AI v{APP_VERSION}
         </p>
-      </div>
-    </div>
+    </Modal>
   )
 }

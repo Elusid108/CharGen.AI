@@ -51,8 +51,8 @@ describe('assetExport planner', () => {
     expect(targetStatus(bare, 'unity_unreal').missing[0].optional).toBe(true)
     expect(targetStatus(bare, 'print').missing.map((m) => m.fileKey)).toEqual(['convert.STL.stl', 'convert.3MF.3mf'])
     const gap = estimateBundleGap(bare, TARGET_IDS)
-    // FBX 5 + USDZ 5 + print 30 (one job for both files); rig/gltf are optional
-    expect(gap.credits).toBe(40)
+    // FBX 5 + USDZ 5 + print 15 (one STL convert; 3MF is built locally); rig/gltf are optional
+    expect(gap.credits).toBe(25)
     expect(gap.jobs.map((j) => j.kind)).toEqual(['convert', 'convert', 'print'])
     expect(estimateBundleGap(full).credits).toBe(0)
   })

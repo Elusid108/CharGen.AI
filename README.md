@@ -1,11 +1,13 @@
 # CharGen.AI - Universal Character Engine
 
-**v1.12.0** — a client-side character workshop for humans, aliens, monsters, and everything in between. Fill a detailed sheet, generate a consistent identity lock and derived views, write a backstory that is not a résumé, then text the character. The **3D Studio** turns the T-pose lock, mannequin, a wardrobe look, or a text prompt into a Tripo mesh, rigs and animates it, previews everything in a three.js viewport, and exports engine-ready bundles. **Motion Studio** compiles the same sheet into a timed, hardware-agnostic expression and gesture script for an animatronic rig.
+**v1.14.0** — a client-side character workshop for humans, aliens, monsters, and everything in between. Fill a detailed sheet, generate a consistent identity lock and derived views, write a backstory that is not a résumé, then text the character. The **3D Studio** turns the T-pose lock, mannequin, a wardrobe look, or a text prompt into a Tripo mesh, rigs and animates it, previews everything in a three.js viewport, and exports engine-ready bundles. **Motion Studio** compiles the same sheet into a timed, hardware-agnostic expression and gesture script for an animatronic rig.
 
 ## Features
 
 ### Character Creation
-- **8 attribute sections** plus a **History** timeline: Identity, Physical Anatomy, Face & Grooming, Movement & Presence, Psychology, Narrative & History, History, Social & Speech, and Mature/Adult
+- **8 attribute sections** plus a **History** timeline: Identity, Physical Anatomy, Face & Grooming, Movement & Presence, Psychology, Narrative & History, History, Social & Speech, and Mature/Adult (hidden unless **Include mature content** is on in Settings)
+- **Any body plan**: Identity has a **Body Plan** (Humanoid, Tauric, Quadruped, Winged Quadruped, Avian, Serpentine, Multi-Limbed, Aquatic, Amorphous, Floating) and Physical has a **Size Category** (Tiny to Gargantuan). Species picks a default plan and size (True Dragon is a Huge winged quadruped, Centaur / Naga is tauric, Ooze is amorphous) until you set your own. Human-only fields (beard, chest, legs, ethnicity, outfit) hide when the plan has no use for them, and image prompts swap the T-pose and underwear for a neutral creature reference stance. The plan also picks the default 3D rig type
+- **More species**: Halfling / Gnome, Goblinoid, Giant, Construct / Golem, Beast, True Dragon, Centaur / Naga, Merfolk, Insectoid, Aberration, Ooze
 - **100+ customizable attributes**, including **Default Outfit** on Identity (used for clothed images)
 - **Conditional fields** that adapt by species and custom values
 - **Seeded, fully local randomization**: Randomize All and per-section Randomize never call an LLM. Every roll comes from a **character seed** (shown in the sidebar; lock it to reroll the same recipe, edit it to replay someone else's). Same seed + same locks = the same sheet, life ledger, and image seed. Imported or hand-built characters show "No seed" until you roll
@@ -22,29 +24,30 @@
 - **Feeds the writing**: the story bible gets `life_ledger`, backstory / hooks prompts are told it is canon (draw at most two events, never chronologically), and chat gets a `[HISTORY — SUBTEXT]` block
 
 ### Image Generation (Stats → Images)
-Identity is a **front T-pose lock** (3:4, underwear). Side, back, profile, and mannequin are generated from that lock when a Gemini native image model is selected.
+Identity is a **front reference lock** (3:4): a T-pose in underwear for humanoids, a neutral standing reference stance for other body plans. Side, back, profile, and mannequin are generated from that lock when a Gemini native image model is selected.
 
 - **Generate All** order: front T-pose lock → side → back → profile → mannequin
 - **Slots**: front lock, side, back, profile (1:1), mannequin (relaxed dress-up pose)
-- **Canonical + Thirst profiles**: generating Profile creates both looks at once. Switch them on the Profile card. Canonical uses Default Outfit; Thirst uses Intimate Attire. Body locks stay underwear shots
-- **Art style, lighting, mood, exclude, and seed** save with the character (schemaVersion 12). Randomize All derives the image seed from the character seed. Seed is `0`–`2147483647` with a slider, number field, and randomize
+- **Canonical + Thirst profiles** (Thirst only with mature content on): generating Profile creates both looks at once. Switch them on the Profile card. Canonical uses Default Outfit; Thirst uses Intimate Attire. Body locks stay underwear shots
+- **Art style, lighting, mood, exclude, and seed** save with the character (schemaVersion 13). Randomize All derives the image seed from the character seed. Seed is `0`–`2147483647` with a slider, number field, and randomize
 - **Wardrobe outfits** use the **mannequin** pose when one exists (T-pose lock only as fallback)
 - Native Gemini image models can take a reference; Imagen `predict` remains text-only (platform limit)
 
 Old library saves: a former 16:9 T-pose sheet is still treated as a leftover turnaround (not shown). Generate a new front lock, then side and back. A single stored profile is copied into both Canonical and Thirst slots.
 
 ### 3D Studio (Images or Text → Mesh → Rig → Clips → Export)
-A top-level tab with an asset list, a **three.js viewport**, and an action rail. Tripo jobs **never** run from Generate All Images or from adding a wardrobe look — every billed call starts from an options dialog that shows the credit estimate against your live balance.
+A top-level tab with an asset list, a **three.js viewport**, and an action rail (a drawer on narrow windows). Tripo jobs **never** run from Generate All Images or from adding a wardrobe look — every billed call starts from an options dialog that shows the credit estimate against your live balance.
 
 - **Sources**: turnaround lock (front T-pose plus side/back → multiview), mannequin (image), any wardrobe look (image), or a **Concept** prompt (text-to-model). Entry cards live in the Generation Studio and the Wardrobe; the `+` beside each source in the Studio does the same
-- **Mesh profiles**: **Animation / game** (textured PBR, detailed texture, align-to-image, rig-ready) or **3D print** (untextured, detailed geometry). Every option (model version H3.1 / H3.0 / H2.5 / P1 low-poly / P2 quad, texture + geometry quality, face limit, quad, orientation, seed) stays editable in the dialog
-- **Viewport**: orbit / pan / zoom, move / rotate / scale gizmo with snap (G / R / S, Esc, F to frame), wireframe, skeleton overlay, grid, exposure, PNG snapshot. The transform is saved per asset version. Stats show triangles, vertices, W×H×D, bones, file size, model, profile, and credits spent
+- **Mesh profiles**: **Animation / game** (textured PBR, detailed texture, align-to-image, rig-ready) or **3D print** (untextured, detailed geometry). The dialog shows only the profile and texture switch up front; every other option (model version H3.1 / H3.0 / H2.5 / P1 low-poly / P2 quad, texture + geometry quality, face limit, quad, orientation, seed) sits under **Advanced options**, and the cost, balance and confirm buttons stay pinned at the bottom
+- **Viewport**: orbit / pan / zoom, move / rotate / scale gizmo with snap (G / R / S, Esc, F to frame; viewer only, not baked into exports), wireframe, skeleton overlay, grid, exposure, JPG snapshot. The transform is saved per asset version. Stats show triangles, vertices, W×H×D, bones, file size, model, profile, and credits spent
 - **Animation bar**: clip picker, play / pause / stop, scrub, speed 0.25–2×, loop
 - **Rig**: free rig-check first, then biped / quadruped / hexapod / octopod / avian / serpentine / aquatic rigs with the **Mixamo** or Tripo skeleton spec, GLB or FBX output. Not riggable = nothing charged
 - **Animate**: Tripo's preset clips (idle, walk, run, turn, jump, climb, dive, slash, shoot, hurt, fall, plus quadruped / hexapod / octopod / serpentine / aquatic gaits), up to five per job, each a playable GLB
 - **Mesh ops**: re-texture (also "make animation version" of a print mesh), decimate to LODs, segment into parts, complete occluded parts
-- **Convert**: FBX (Mixamo preset), glTF, USDZ, OBJ, STL, 3MF with texture size / format, animation, pack UV, symmetry, bake. **Make print version** writes STL + 3MF with a flat base, pivot at centre-bottom, scaled to a height in mm measured from the viewport
-- **Export bundle**: one ZIP per asset version laid out by convention — `source/`, `model/glb`, `model/gltf`, `model/fbx` (+ textures, extracted from the GLB when Tripo's FBX ships without them), `model/usdz`, `animations/name@clip.glb`, `lod/`, `print/name_120mm.stl|3mf`, `manifest.json` (ids, Tripo task ids, options, rig, clips, credits, missing files) and a `README.txt` with Unity / Unreal / Godot / VRM / print notes. Targets: Unity / Unreal, glTF / GLB, USDZ, 3D print; the dialog lists what each target still needs and its cost
+- **Convert**: FBX (Mixamo preset), glTF, USDZ, OBJ with texture size / format, animation, pack UV, symmetry, bake. STL / 3MF come from the print path below
+- **Tabletop print**: after a **3D print** mesh, **Make print files** (Studio, Generation Studio card, or Wardrobe) pays for one flat-bottom STL convert, then finishes the file in the browser: it finds which way is up, stands the figure Z-up, scales it to the **exact height in mm** (Tripo's STL unit is not trusted), fuses an optional **round base** (25 to 100 mm, 3 mm thick), checks for holes and non-manifold edges, and builds the **3MF** itself at no extra cost. Table scale presets are **28 / 32 (default, heroic) / 54 / 75 mm** or custom; the **size category** multiplies the height and picks the base (a Huge giant is 83 mm on a 75 mm base). The Studio's Tabletop print panel shows the measured size and printability notes, and **resizes or re-bases for free** from Tripo's stored STL. Library cards show **3D** / **Print-ready** badges with a matching filter
+- **Export bundle**: one ZIP per asset version laid out by convention — `source/`, `model/glb`, `model/gltf`, `model/fbx` (+ textures, extracted from the GLB when Tripo's FBX ships without them), `model/usdz`, `animations/name@clip.glb`, `lod/`, `print/name_32mm_base25.stl|3mf` (millimetres, Z up), `manifest.json` (ids, Tripo task ids, options, rig, clips, credits, missing files) and a `README.txt` with Unity / Unreal / Godot / VRM / print notes. Targets: Unity / Unreal, glTF / GLB, USDZ, 3D print; the dialog lists what each target still needs and its cost
 - **Jobs**: per-asset, up to three in parallel, cancellable, resumed after a reload through Tripo's task list. Results are downloaded into IndexedDB the moment a task finishes (Tripo links expire within minutes). Spent credits are read back from the task
 - **History** per source: the latest mesh is current; regenerating archives the previous version so you can restore or delete it
 
@@ -70,7 +73,7 @@ Tripo has no browser CORS, so the app needs a relay. `npm run dev` / `npm run pr
 - System prompt compiled from the sheet, **chat canon**, scene, heat, wardrobe, clock, and who they think you are
 - **Timestamps** on messages so they know how long it has been between chats
 - **Scenes**: strangers, dating match, wrong number, tavern, briefing, interrogation, camp
-- **Heat**: slow-burn, flirty, filthy (Mature fields only when filthy)
+- **Heat**: in character (no romance, the default), slow-burn, flirty, and filthy (mature content only; Mature fields only when filthy)
 - Replies can use `[SPLIT]` / `[DELAY]` for multiple bubbles and a typing indicator
 - Photos only if you **ask**. Shots stay in the character's **art style** (same prefs as Generation Studio), using profile or T-pose for **face identity**
 - **Photo album** of sent shots with thumbnails. They can resend, edit a recent photo plus their identity lock, or set one as their profile
@@ -98,7 +101,7 @@ Tripo has no browser CORS, so the app needs a relay. `npm run dev` / `npm run pr
 ### Character Library
 - **IndexedDB** — everything stays in the browser
 - **Stable character id** so Save updates the same library row
-- **schemaVersion 12** saves: dual profile slots, image prefs, line-item wardrobe, chat album, presence, timestamps, **3D assets** (`generatedModels`: lock / mannequin / concept / per-outfit, current + archive, each with a keyed file map, rig, clips, LODs, jobs, transform, print spec, stats, lineage), **motion** (chosen rig id + saved motion scripts), the **life ledger**, and the **character seed** recipe. Schema 11 and older 3D records migrate in place (legacy blob rows are still found), older saves load with an empty ledger and no seed
+- **schemaVersion 13** saves: **body plan** and **size category** (schema 12 saves derive them from species and height on load), dual profile slots, image prefs, line-item wardrobe, chat album, presence, timestamps, **3D assets** (`generatedModels`: lock / mannequin / concept / per-outfit, current + archive, each with a keyed file map, rig, clips, LODs, jobs, transform, print spec with table scale, base and measured size, stats, lineage), **motion** (chosen rig id + saved motion scripts), the **life ledger**, and the **character seed** recipe. Schema 11 and older 3D records migrate in place (legacy blob rows are still found), older saves load with an empty ledger and no seed. Turning mature content off only hides mature fields; saved values stay
 - **Models** object store holds GLB / preview / animation / STL / FBX blobs in the browser; Download is optional
 - **rigProfiles** object store holds your custom rig JSON (`RIG_PROFILE_SCHEMA_VERSION` 1), separate from character saves
 - **JPEG compression** on generated, wardrobe, analysis, and chat images
@@ -131,7 +134,7 @@ npm run dev
 
 The app is at `http://localhost:5173/CharGen.AI/`.
 
-On first launch, enter your Google AI API key. It is stored in IndexedDB and only sent to Google’s API. Add a Tripo key in Settings if you want 3D.
+On first launch Settings opens so you can paste your Google AI API key. It is stored in IndexedDB and only sent to Google’s API. You can close Settings and build or roll sheets without a key; a banner reminds you that images, backstories and chat need one. Add a Tripo key in Settings if you want 3D.
 
 ### Build for production
 

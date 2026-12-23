@@ -25,6 +25,7 @@ describe('studioFiles', () => {
     expect(defaultViewKey(rec(['mesh.glb', 'rig.glb']))).toBe('rig.glb')
     expect(defaultViewKey(rec(['mesh.glb']))).toBe('mesh.glb')
     expect(defaultViewKey(rec(['convert.STL.stl']))).toBe('convert.STL.stl')
+    expect(defaultViewKey(rec(['print.source.stl', 'convert.STL.stl']), 'print.source.stl')).toBe('convert.STL.stl')
     expect(defaultViewKey(rec(['convert.FBX.zip']))).toBeNull()
     expect(defaultViewKey(rec(['mesh.glb', 'anim.idle.glb']), 'anim.idle.glb')).toBe('anim.idle.glb')
     expect(defaultViewKey(rec(['mesh.glb']), 'anim.idle.glb')).toBe('mesh.glb')

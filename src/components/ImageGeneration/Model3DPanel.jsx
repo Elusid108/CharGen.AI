@@ -26,10 +26,10 @@ export default function Model3DPanel() {
             <Box size={18} className="text-cyan-400" />
             3D models
           </h3>
-          <p className="text-xs text-slate-500 mt-1 max-w-2xl">
-            Tripo jobs only run when you confirm a dialog — never from Generate All Images. Pick a game
-            (textured, rig-ready) or print (untextured, detailed) mesh; rigging, animation clips, LODs and
-            exports live in the 3D Studio.
+          <p className="text-xs text-slate-400 mt-1 max-w-2xl">
+            Pick a game mesh (textured, rig-ready) or a print mesh (untextured, detailed). For a tabletop
+            miniature: print mesh, then Make print files (32 mm heroic by default, sized by the character's size
+            category, with a base). Nothing is charged until you confirm the dialog.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -45,23 +45,25 @@ export default function Model3DPanel() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Model3DCard
           title="Turnaround lock"
-          description="Front + left + back T-pose → multiview. Best geometry and the best source for rigging."
+          description="Front + left + back reference views → multiview. Best geometry and the best source for rigging and printing."
           slot="lock"
           generatedModels={generatedModels}
           canGenerate={lockReady}
-          generateHint={lockReady ? '' : 'Generate front T-pose plus side or back first.'}
+          generateHint={lockReady ? '' : 'Generate the front view plus side or back first.'}
           sourceThumbs={[views.front, views.left, views.back].filter(Boolean).map((b) => base64ToDataUrl(b))}
           onGenerate={(profile) => openJob('mesh', { slot: 'lock' }, { profile })}
+          onMakePrint={() => openJob('print', { slot: 'lock' })}
         />
         <Model3DCard
-          title="Mannequin"
-          description="Single relaxed underwear pose. Fine for a dress-up mesh; auto-rig is less reliable than the T-pose lock."
+          title="Base pose"
+          description="Single relaxed pose. Fine for a dress-up mesh; auto-rig is less reliable than the turnaround."
           slot="mannequin"
           generatedModels={generatedModels}
           canGenerate={mannequinReady}
-          generateHint={mannequinReady ? '' : 'Generate the mannequin image first.'}
+          generateHint={mannequinReady ? '' : 'Generate the base pose image first.'}
           sourceThumbs={generatedImages.mannequin ? [base64ToDataUrl(generatedImages.mannequin)] : []}
           onGenerate={(profile) => openJob('mesh', { slot: 'mannequin' }, { profile })}
+          onMakePrint={() => openJob('print', { slot: 'mannequin' })}
         />
       </div>
 

@@ -1,4 +1,5 @@
 import { opt, customOpt, naOpt, WEIGHT_RARE } from './shared'
+import { BODY_PLANS } from '../bodyPlans'
 
 export const identityFieldOptions = {
   genre: [
@@ -128,12 +129,96 @@ export const identityFieldOptions = {
       'a hybrid humanoid combining two species\' visual tells in one body',
       'Code-switches survival. Belonging is a negotiation, not a hometown.',
     ),
+    opt(
+      'Halfling / Gnome',
+      'Small folk: halflings, gnomes, hobbits. Adult minds in compact bodies.',
+      'a small humanoid of halfling or gnome stock, adult proportions at a compact scale',
+      'The world is built a size too big. They are better at noticing what tall people miss.',
+      WEIGHT_RARE,
+    ),
+    opt(
+      'Goblinoid',
+      'Goblins, hobgoblins, kobolds and their kin. Wiry, sharp-eared, underestimated.',
+      'a goblinoid humanoid with sharp ears, wide eyes and a wiry, compact frame',
+      'Assumed to be the minion. Very good at surviving people who assumed that.',
+      WEIGHT_RARE,
+    ),
+    opt(
+      'Giant',
+      'Hill, frost, fire or stone giants. Humanoid shape at house scale.',
+      'a giant humanoid of enormous scale with heavy bones and weathered skin',
+      'Doors, chairs and politeness are all too small. Moves carefully or not at all.',
+      WEIGHT_RARE,
+    ),
+    opt(
+      'Construct / Golem',
+      'Stone, clay, iron or clockwork given purpose. Built, not born.',
+      'a constructed golem body of stone, clay, iron or clockwork with visible joins and seams',
+      'Follows its making. Finds out about wants late and all at once.',
+      WEIGHT_RARE,
+    ),
+    opt(
+      'Beast',
+      'An animal or monstrous beast: wolf, bear, owlbear, displacer cat. Four legs unless the sheet says otherwise.',
+      'a large beast, animal or monster with a non-humanoid body',
+      'Reads the room by smell and posture. Speech, if any, is an effort or a gift.',
+      WEIGHT_RARE,
+    ),
+    opt(
+      'True Dragon',
+      'A full dragon: four legs, wings, long neck and tail. Not a scaled person.',
+      'a true dragon with four legs, great wings, a long neck and tail',
+      'Ancient patience, ancient greed. Speaks to people the way people speak to weather.',
+      WEIGHT_RARE,
+    ),
+    opt(
+      'Centaur / Naga',
+      'A humanoid torso on a non-human lower body: horse, serpent, spider.',
+      'a tauric being with a humanoid upper body joined to a horse, serpent or spider lower body',
+      'Rooms, stairs and saddles are a negotiation. Pride in the half nobody else has.',
+      WEIGHT_RARE,
+    ),
+    opt(
+      'Merfolk',
+      'Humanoid above the waist, fish or eel below. Lives in the water.',
+      'a merfolk with a humanoid upper body and a scaled fish tail',
+      'Land is a visit. Dry air, gravity and stairs are all mild hostilities.',
+      WEIGHT_RARE,
+    ),
+    opt(
+      'Insectoid',
+      'Chitin, mandibles, compound eyes, many legs. Hive or solitary.',
+      'an insectoid creature with chitin plates, compound eyes and many jointed legs',
+      'Communicates in clicks, scent or posture. Human faces are hard to read.',
+      WEIGHT_RARE,
+    ),
+    opt(
+      'Aberration',
+      'Something that should not be: floating eyes, tentacles, impossible geometry.',
+      'an aberrant creature with an impossible anatomy of eyes, tentacles or floating parts',
+      'Thinks sideways to human logic. Being looked at by it is a physical sensation.',
+      WEIGHT_RARE,
+    ),
+    opt(
+      'Ooze',
+      'A living mass: slime, jelly, swarm or animate goo.',
+      'an amorphous living ooze or slime, translucent mass with suspended debris',
+      'Patient, curious, absorbent. Has opinions about texture.',
+      WEIGHT_RARE,
+    ),
     customOpt(
       'A species not on this list — name it in the custom field.',
       '',
       'Play the custom species as written: needs, lifespan, and how rooms react.',
     ),
   ],
+
+  body_plan: Object.entries(BODY_PLANS).map(([id, p]) => opt(
+    id,
+    id === 'Humanoid' ? 'Upright: two arms, two legs, a head on top. Most species on the list.' : p.phrase.charAt(0).toUpperCase() + p.phrase.slice(1) + '.',
+    p.phrase,
+    id === 'Humanoid' ? 'Moves through doors, chairs and clothes built for this shape.' : 'Human furniture, doors and clothes do not fit. Plays the body, not a person in a costume.',
+  )),
 
   sex: [
     opt(

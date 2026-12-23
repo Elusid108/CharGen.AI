@@ -5,7 +5,7 @@ import { assetStatusLabel } from '../../utils/studioFiles'
 import { profileBadge } from '../../utils/meshProfiles'
 
 const BASE_SLOTS = [
-  { slot: 'lock', label: 'Turnaround lock', hint: 'Front + side/back T-pose → multiview' },
+  { slot: 'lock', label: 'Turnaround lock', hint: 'Front + side/back views → multiview' },
   { slot: 'mannequin', label: 'Mannequin', hint: 'Single relaxed image' },
   { slot: 'concept', label: 'Concept (text)', hint: 'Prompt → model, no images' },
 ]
@@ -31,11 +31,11 @@ function Row({ record, selected, onSelect }) {
       data-testid={`asset-row-${record.id}`}
     >
       <div className="flex items-center gap-2">
-        {busy ? <Loader2 size={12} className="animate-spin text-cyan-400 shrink-0" /> : failed ? <AlertCircle size={12} className="text-red-400 shrink-0" /> : record.archived ? <Archive size={12} className="text-slate-500 shrink-0" /> : <span className="w-3 h-3 rounded-full bg-emerald-500/70 shrink-0" />}
+        {busy ? <Loader2 size={12} className="animate-spin text-cyan-400 shrink-0" /> : failed ? <AlertCircle size={12} className="text-red-400 shrink-0" /> : record.archived ? <Archive size={12} className="text-slate-400 shrink-0" /> : <span className="w-3 h-3 rounded-full bg-emerald-500/70 shrink-0" />}
         <span className="text-xs text-slate-200 truncate flex-1">{record.archived ? 'Previous version' : 'Current'} · <span className="font-mono text-slate-400">{record.id.slice(0, 6)}</span></span>
-        <span className={`text-[10px] px-1.5 py-0.5 rounded ${badge.id === 'print' ? 'bg-amber-900/40 text-amber-300' : 'bg-cyan-900/40 text-cyan-300'}`}>{badge.id === 'print' ? 'Print' : 'Anim'}</span>
+        <span className={`text-[11px] px-1.5 py-0.5 rounded ${badge.id === 'print' ? 'bg-amber-900/40 text-amber-300' : 'bg-cyan-900/40 text-cyan-300'}`}>{badge.id === 'print' ? 'Print' : 'Anim'}</span>
       </div>
-      <p className="text-[11px] text-slate-500 mt-0.5 truncate">{assetStatusLabel(record)}{record.rig ? ' · rigged' : ''}{record.animations?.length ? ` · ${record.animations.length} clips` : ''}</p>
+      <p className="text-[11px] text-slate-400 mt-0.5 truncate">{assetStatusLabel(record)}{record.rig ? ' · rigged' : ''}{record.animations?.length ? ` · ${record.animations.length} clips` : ''}</p>
       {busy && (
         <div className="h-1 bg-slate-800 rounded-full overflow-hidden mt-1">
           <div className="h-full bg-cyan-500 transition-all" style={{ width: `${Math.min(100, progress || 0)}%` }} />
@@ -60,7 +60,7 @@ export default function AssetList({ generatedModels, wardrobe, selected, onSelec
             <div className="flex items-center justify-between px-2 mb-1">
               <div className="min-w-0">
                 <p className="text-[11px] font-bold text-slate-300 uppercase tracking-wide truncate">{g.label}</p>
-                <p className="text-[10px] text-slate-600 truncate">{ready.ok ? g.hint : ready.hint}</p>
+                <p className="text-[11px] text-slate-400 truncate">{ready.ok ? g.hint : ready.hint}</p>
               </div>
               <button
                 type="button"
@@ -74,7 +74,7 @@ export default function AssetList({ generatedModels, wardrobe, selected, onSelec
               </button>
             </div>
             {rows.length === 0 ? (
-              <p className="px-3 text-[11px] text-slate-600 italic">No mesh yet</p>
+              <p className="px-3 text-[11px] text-slate-400 italic">No mesh yet</p>
             ) : (
               <div className="space-y-0.5">
                 {rows.map((rec) => (

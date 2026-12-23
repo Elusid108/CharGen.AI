@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { MessageCircle, Send, Trash2, SlidersHorizontal, Image as ImageIcon } from 'lucide-react'
 import { useCharacterStore } from '../../hooks/useCharacter'
+import { confirmAction } from '../../hooks/useConfirm'
+import ImageLightbox from '../shared/ImageLightbox'
 import { useToastStore } from '../../hooks/useToast'
 import {
   generateChatReply,
@@ -11,6 +13,7 @@ import {
 import { selectDisplay } from '../../utils/selectDisplay'
 import { compileImageLine } from '../../utils/compileCharacter'
 import { composeChatSystemPrompt, CHAT_OPENERS, CHAT_HEATS } from '../../utils/chatPrompt'
+import { MATURE_HEAT_IDS, effectiveChatHeat, effectivePresentationMode, withoutMature } from '../../data/mature'
 import {
   parseReplyBlocks,
   stripProtocolTags,
@@ -91,7 +94,8 @@ export default function ChatPanel() {
   const selectedImageModel = useCharacterStore((s) => s.selectedImageModel)
   const availableImageModels = useCharacterStore((s) => s.availableImageModels)
   const generatedImages = useCharacterStore((s) => s.generatedImages)
-  const presentationMode = useCharacterStore((s) => s.presentationMode)
+  const showMature = useCharacterStore((s) => s.showMature)
+  const presentationMode = effectivePresentationMode(useCharacterStore((s) => s.presentationMode), showMature)
   const imagePrefs = useCharacterStore((s) => s.imagePrefs)
   const backstory = useCharacterStore((s) => s.backstory)
   const chatCanon = useCharacterStore((s) => s.chatCanon)
@@ -160,14 +164,14 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
       character,
       chatCanon,
       backstory,
-      settings,
+      settings: { ...settings, heat: effectiveChatHeat(settings.heat, showMature) },
       visualLine: visualLine(character, worn?.outfit),
       situation,
       wardrobeBlock: `[WARDROBE]\nSaved looks (use the w-id tags):\n${wardrobeLines}`,
       photoBlock: `[PHOTO MEMORY]\nRecent photos they can ask you to pull up or edit:\n${photoLines}`,
       ledger,
     })
-  }, [character, chatCanon, backstory, settings, wardrobe, photos, chat?.ui, presence, ledger])
+  }, [character, chatCanon, backstory, settings, wardrobe, photos, chat?.ui, presence, ledger, showMature])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -201,7 +205,7 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
       presentationMode,
     )
     if (!lock) {
-      addToast('Generate a profile or T-pose lock first so photos can match their face.', 'warning')
+      addToast('Generate a profile or front lock first so photos can match their face.', 'warning')
       return null
     }
     const modelId = selectedImageModel || DEFAULT_IMAGE_MODEL
@@ -417,10 +421,10 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
     }
   }
 
-  const handleOpenerChange = (opener) => {
+  const handleOpenerChange = async (opener) => {
     if (opener === settings.opener) return
     const hasThread = (chat.ui || []).length > 0
-    if (hasThread && !window.confirm('Change scene? This clears the current thread.')) return
+    if (hasThread && (await confirmAction({ title: 'Change scene?', message: 'This clears the current chat thread.', confirmLabel: 'Change scene', danger: true })) !== 'confirm') return
     clearChat()
     updateChatSettings({ opener })
   }
@@ -429,9 +433,9 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
     return (
       <div className="h-full flex items-center justify-center p-8">
         <div className="text-center max-w-md">
-          <MessageCircle size={40} className="mx-auto text-slate-700 mb-3" />
+          <MessageCircle size={40} className="mx-auto text-slate-400 mb-3" />
           <h2 className="text-lg font-bold text-white mb-1">Name the character first</h2>
-          <p className="text-sm text-slate-500">
+          <p className="text-sm text-slate-400">
             Fill in a name on the Identity sheet (or Randomize All), then come back to text them.
           </p>
         </div>
@@ -442,11 +446,11 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
   return (
     <div className="h-full flex min-h-0 bg-slate-950">
       <aside className="hidden md:flex w-64 lg:w-72 shrink-0 flex-col border-r border-slate-800 bg-slate-900/80 min-h-0">
-        <div className="aspect-[3/4] bg-slate-950 overflow-hidden border-b border-slate-800 shrink-0">
+        <div className="aspect-[3/4] max-h-[40vh] bg-slate-950 overflow-hidden border-b border-slate-800 shrink-0">
           {portrait ? (
             <img src={base64ToDataUrl(portrait)} alt="" className="w-full h-full object-cover" />
           ) : (
-            <div className="w-full h-full flex items-center justify-center text-slate-700">
+            <div className="w-full h-full flex items-center justify-center text-slate-400">
               <ImageIcon size={36} />
             </div>
           )}
@@ -454,7 +458,7 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
         <div className="p-4 space-y-3 overflow-y-auto min-h-0">
           <div>
             <h2 className="text-white font-bold truncate">{name}</h2>
-            <p className="text-xs text-slate-500 truncate">
+            <p className="text-xs text-slate-400 truncate">
               {character.species || 'Unknown species'}
               {character.archetype ? ` · ${character.archetype}` : ''}
             </p>
@@ -469,7 +473,7 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
                 className={`flex-1 py-1.5 text-[11px] font-medium ${
                   presence !== 'inperson'
                     ? 'bg-cyan-600/30 text-cyan-200'
-                    : 'bg-slate-900 text-slate-500 hover:text-slate-300'
+                    : 'bg-slate-900 text-slate-400 hover:text-slate-300'
                 }`}
               >
                 Online
@@ -480,17 +484,17 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
                 className={`flex-1 py-1.5 text-[11px] font-medium ${
                   presence === 'inperson'
                     ? 'bg-amber-600/30 text-amber-200'
-                    : 'bg-slate-900 text-slate-500 hover:text-slate-300'
+                    : 'bg-slate-900 text-slate-400 hover:text-slate-300'
                 }`}
               >
                 In person
               </button>
             </div>
             {settings.place ? (
-              <p className="text-[11px] text-slate-500 mt-1.5 truncate">Place: {settings.place}</p>
+              <p className="text-[11px] text-slate-400 mt-1.5 truncate">Place: {settings.place}</p>
             ) : null}
             {wornOutfit ? (
-              <p className="text-[11px] text-slate-500 truncate">Wearing: {wornRow?.name}</p>
+              <p className="text-[11px] text-slate-400 truncate">Wearing: {wornRow?.name}</p>
             ) : null}
           </div>
 
@@ -517,7 +521,7 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
             </div>
           )}
 
-          <p className="text-[11px] text-slate-600 leading-relaxed">
+          <p className="text-[11px] text-slate-400 leading-relaxed">
             {presence === 'inperson'
               ? 'Actions and bare narration are remembered in their point of view. Put spoken lines in quotes. Photos match Generation Studio art style. Ask them to wear a wardrobe look or pull up a recent shot.'
               : 'This is a texting thread — no *action* stage directions. Photos match Generation Studio art style. Ask them to wear a wardrobe look or pull up a recent shot.'}
@@ -535,7 +539,7 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-white truncate">{name}</p>
-              <p className="text-[10px] text-emerald-500/80">
+              <p className="text-[11px] text-emerald-500/80">
                 {typing ? 'Typing…' : presence === 'inperson' ? 'Together' : 'Active now'}
               </p>
             </div>
@@ -543,14 +547,14 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
               <button
                 type="button"
                 onClick={() => updateChatSettings({ presence: 'online' })}
-                className={`px-2 py-1 text-[10px] ${presence !== 'inperson' ? 'bg-cyan-600/30 text-cyan-200' : 'text-slate-500'}`}
+                className={`px-2 py-1 text-[11px] ${presence !== 'inperson' ? 'bg-cyan-600/30 text-cyan-200' : 'text-slate-400'}`}
               >
                 Online
               </button>
               <button
                 type="button"
                 onClick={() => updateChatSettings({ presence: 'inperson' })}
-                className={`px-2 py-1 text-[10px] ${presence === 'inperson' ? 'bg-amber-600/30 text-amber-200' : 'text-slate-500'}`}
+                className={`px-2 py-1 text-[11px] ${presence === 'inperson' ? 'bg-amber-600/30 text-amber-200' : 'text-slate-400'}`}
               >
                 In person
               </button>
@@ -560,18 +564,19 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
             <button
               type="button"
               onClick={() => setShowSettings((v) => !v)}
-              className={`p-2 rounded-lg ${showSettings ? 'text-cyan-400 bg-slate-800' : 'text-slate-500 hover:text-white'}`}
+              className={`p-2 rounded-lg ${showSettings ? 'text-cyan-400 bg-slate-800' : 'text-slate-400 hover:text-white'}`}
               title="Scene, heat, you"
             >
               <SlidersHorizontal size={16} />
             </button>
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 if ((chat.ui || []).length === 0) return
-                if (window.confirm('Clear this chat thread?')) clearChat()
+                if ((await confirmAction({ title: 'Clear this chat thread?', message: 'The conversation is removed. Chat canon and memory notes stay.', confirmLabel: 'Clear', danger: true })) === 'confirm') clearChat()
               }}
-              className="p-2 rounded-lg text-slate-500 hover:text-red-400"
+              aria-label="Clear chat"
+              className="p-2 rounded-lg text-slate-400 hover:text-red-400"
               title="Clear chat"
             >
               <Trash2 size={16} />
@@ -596,11 +601,11 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
             <div>
               <label className="section-heading mb-1 block">Heat</label>
               <select
-                value={settings.heat || 'flirty'}
+                value={effectiveChatHeat(settings.heat, showMature)}
                 onChange={(e) => updateChatSettings({ heat: e.target.value })}
                 className="input-field w-full text-xs"
               >
-                {CHAT_HEATS.map((h) => (
+                {withoutMature(CHAT_HEATS, MATURE_HEAT_IDS, showMature).map((h) => (
                   <option key={h.id} value={h.id}>{h.label}</option>
                 ))}
               </select>
@@ -632,15 +637,15 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
                 className="input-field w-full text-xs"
               />
             </div>
-            <p className="sm:col-span-3 text-[11px] text-slate-500">
-              Filthy heat can use Mature sheet details. Photos follow Generation Studio art style and Canonical / Thirst.
+            <p className="sm:col-span-3 text-[11px] text-slate-400">
+              {showMature ? 'Filthy heat can use Mature sheet details. Photos follow Generation Studio art style and Canonical / Thirst.' : 'Photos follow the Generation Studio art style.'}
             </p>
           </div>
         )}
 
         <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
           {(chat.ui || []).length === 0 && (
-            <p className="text-center text-xs text-slate-600 py-8">
+            <p className="text-center text-xs text-slate-400 py-8">
               Start the thread. They will talk like {name}. Enter sends; Ctrl+Enter or Shift+Enter for a new line.
             </p>
           )}
@@ -687,18 +692,7 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
         </form>
       </section>
 
-      {fullscreenImage && (
-        <div
-          className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4 cursor-zoom-out"
-          onClick={() => setFullscreenImage(null)}
-        >
-          <img
-            src={base64ToDataUrl(fullscreenImage)}
-            className="max-w-full max-h-full object-contain rounded-lg border border-slate-700"
-            alt=""
-          />
-        </div>
-      )}
+      <ImageLightbox src={fullscreenImage ? base64ToDataUrl(fullscreenImage) : null} onClose={() => setFullscreenImage(null)} />
     </div>
   )
 }
@@ -743,7 +737,7 @@ function ChatBubble({ msg, portrait, onOpenImage }) {
       >
         {renderMarkedText(msg.text)}
         {msg.createdAt ? (
-          <p className={`text-[10px] mt-1 ${mine ? 'text-white/50' : 'text-slate-500'}`}>
+          <p className={`text-[11px] mt-1 ${mine ? 'text-white/50' : 'text-slate-400'}`}>
             {formatClockStamp(msg.createdAt)}
           </p>
         ) : null}

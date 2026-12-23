@@ -22,6 +22,7 @@ export default function Model3DCard({
   sourceThumbs = [],
   compact = false,
   onGenerate,
+  onMakePrint,
 }) {
   const focusStudio = useUiStore((s) => s.focusStudio)
   const record = getModelRecord(generatedModels, slot, outfitId)
@@ -56,8 +57,23 @@ export default function Model3DCard({
   const badge = record ? profileBadge(record) : null
   const open = () => focusStudio({ slot, outfitId, assetId: record?.id || null })
 
+  const measured = record?.printSpec?.measured
+  const printCta = success && record?.profile === 'print' && onMakePrint ? (
+    <button
+      type="button"
+      onClick={onMakePrint}
+      disabled={inFlight}
+      className="w-full py-2 bg-amber-500/25 hover:bg-amber-500/40 border border-amber-500/40 text-amber-100 rounded-lg text-xs font-semibold transition-colors disabled:opacity-50 flex items-center justify-center gap-1"
+      data-testid={`print-files-${slot}`}
+    >
+      <Printer size={12} />
+      {measured ? `Print files ready (${measured.heightMm} mm) · remake…` : 'Make print files (STL + 3MF)…'}
+    </button>
+  ) : null
+
   const actions = (
     <div className="space-y-2">
+      {printCta}
       <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -127,7 +143,7 @@ export default function Model3DCard({
             {sourceThumbs.map((s, i) => (s ? <img key={i} src={s} alt="" className="h-full max-w-[30%] object-contain rounded" /> : null))}
           </div>
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-600">
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
             <Box size={28} className="mb-2" />
             <p className="text-xs">No 3D model</p>
           </div>
@@ -145,7 +161,7 @@ export default function Model3DCard({
       <div className="p-4 space-y-3 flex-1 flex flex-col">
         <div>
           <h4 className="font-bold text-white">{title}</h4>
-          <p className="text-[11px] text-slate-500 mt-0.5">{description}</p>
+          <p className="text-[11px] text-slate-400 mt-0.5">{description}</p>
           <div className="mt-1">{meta}</div>
           {record?.lastError ? <p className="text-[11px] text-red-400 mt-1">{record.lastError}</p> : null}
           {!canGenerate && generateHint ? <p className="text-[11px] text-amber-400/80 mt-1">{generateHint}</p> : null}

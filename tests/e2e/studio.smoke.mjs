@@ -141,17 +141,15 @@ try {
   await page.route('https://openapi.tripo3d.ai/**', (r) => r.abort())
 
   await page.goto(BASE)
-  await page.getByPlaceholder('Enter your Google AI API key...').fill('test-google-key')
-  await page.getByPlaceholder('Enter your Google AI API key...').locator('xpath=following-sibling::button[1]').click()
-  await page.getByPlaceholder('Enter your Tripo API key...').fill('tripo-test-key')
-  await page.getByPlaceholder('Enter your Tripo API key...').locator('xpath=following-sibling::button[1]').click()
-  await page.getByText('Tripo API key saved').waitFor()
-  await page.locator('h3:has-text("Settings")').locator('xpath=..').locator('button').last().click().catch(() => {})
+  await page.getByTestId('settings-modal').waitFor()
+  await page.locator('#settings-google-key').fill('test-google-key')
+  await page.locator('#settings-google-key').locator('xpath=ancestor::div[contains(@class,"flex gap-2")][1]/button[1]').click()
+  await page.locator('#settings-tripo-key').fill('tripo-test-key')
+  await page.locator('#settings-tripo-key').locator('xpath=ancestor::div[contains(@class,"flex gap-2")][1]/button[1]').click()
+  await page.getByText(/Tripo key saved/).waitFor()
   await page.keyboard.press('Escape')
-  // Close the settings modal via its X if still open.
-  const closeBtn = page.locator('h2:has-text("Settings"), h3:has-text("Settings")').first().locator('xpath=ancestor::div[1]//button').first()
-  if (await closeBtn.isVisible().catch(() => false)) await closeBtn.click()
-  log('keys saved')
+  await page.getByTestId('settings-modal').waitFor({ state: 'detached' })
+  log('keys saved, settings closed with Escape')
 
   // Go to the 3D Studio.
   await page.getByRole('button', { name: '3D Studio' }).first().click()
@@ -159,6 +157,17 @@ try {
   await page.getByTestId('three-viewport').waitFor()
   await page.locator('[data-testid="three-viewport"] canvas').waitFor({ timeout: 20000 })
   log('studio mounted')
+
+  // On a 1280x720 laptop the dialog's buttons must sit inside the viewport (they used to be clipped).
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.getByRole('button', { name: 'Generate 3D for Concept (text)' }).click()
+  await page.getByTestId('tripo-confirm').waitFor()
+  const box = await page.getByTestId('tripo-confirm').boundingBox()
+  assert(box && box.y >= 0 && box.y + box.height <= 720, `confirm button inside a 720px viewport (${JSON.stringify(box)})`)
+  await page.keyboard.press('Escape')
+  await page.getByTestId('tripo-options').waitFor({ state: 'detached' })
+  await page.setViewportSize({ width: 1500, height: 900 })
+  log('dialog fits 1280x720 and closes with Escape')
 
   // Generate a concept (text-to-model) mesh.
   await page.getByRole('button', { name: 'Generate 3D for Concept (text)' }).click()

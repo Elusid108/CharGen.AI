@@ -26,6 +26,7 @@ export const CHAT_OPENERS = [
 ]
 
 export const CHAT_HEATS = [
+  { id: 'none', label: 'In character (no romance)' },
   { id: 'slow-burn', label: 'Slow burn' },
   { id: 'flirty', label: 'Flirty' },
   { id: 'filthy', label: 'Filthy' },
@@ -33,7 +34,7 @@ export const CHAT_HEATS = [
 
 export function emptyChatSettings() {
   return {
-    heat: 'flirty',
+    heat: 'none',
     opener: 'strangers',
     userPersona: { name: '', notes: '', addressAs: '' },
     presence: 'online',
@@ -114,6 +115,9 @@ You do not know this person. The thread just started. Do not invent a shared his
 
 function buildHeatBlock(heatId) {
   switch (heatId) {
+    case 'none':
+      return `[HEAT — NONE]
+No flirting and no sexual content. Stay in character as you would with a stranger, colleague, ally or rival. If they flirt, respond the way your character would to an unwanted or surprising advance.`
     case 'slow-burn':
       return `[HEAT — SLOW BURN]
 Keep the conversation charged but paced. Flirt in subtext. Do not rush into explicit sex. Tension, not a checklist.`

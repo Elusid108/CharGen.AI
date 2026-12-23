@@ -11,7 +11,8 @@ export const PREVIEWABLE_EXTS = ['glb', 'gltf', 'stl', '3mf', 'fbx', 'usdz']
 
 export function isPreviewableKey(fileKey) {
   const p = parseFileKey(fileKey)
-  return !!p && PREVIEWABLE_EXTS.includes(p.ext)
+  // Tripo's raw print source is kept only for free resizing; the finished STL / 3MF are what to look at.
+  return !!p && p.family !== 'print' && PREVIEWABLE_EXTS.includes(p.ext)
 }
 
 export function fileKeyLabel(fileKey) {
@@ -27,11 +28,12 @@ export function fileKeyLabel(fileKey) {
     case 'texture': return `Texture ${p.arg}`
     case 'segment': return 'Segmented'
     case 'complete': return 'Completed'
+    case 'print': return 'Print source (Tripo STL, unscaled)'
     default: return fileKey
   }
 }
 
-export const FILE_GROUP_ORDER = ['mesh', 'rig', 'anim', 'lod', 'segment', 'complete', 'texture', 'convert', 'preview']
+export const FILE_GROUP_ORDER = ['mesh', 'rig', 'anim', 'lod', 'segment', 'complete', 'texture', 'convert', 'print', 'preview']
 
 /**
  * Viewport chips for one asset record.
@@ -47,7 +49,7 @@ export function viewableFiles(record) {
       label: fileKeyLabel(key),
       family: p.family,
       ext: p.ext,
-      previewable: PREVIEWABLE_EXTS.includes(p.ext),
+      previewable: isPreviewableKey(key),
       stored: entry?.stored !== false,
       bytes: Number.isFinite(Number(entry?.bytes)) ? Number(entry.bytes) : null,
     })

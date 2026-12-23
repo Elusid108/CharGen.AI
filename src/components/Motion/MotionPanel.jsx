@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { Activity, Wand2, Dice5, Download, Trash2, Loader2, Cpu, FileJson, RefreshCw } from 'lucide-react'
 import { saveAs } from 'file-saver'
 import { useCharacterStore } from '../../hooks/useCharacter'
+import { confirmAction } from '../../hooks/useConfirm'
 import { useToastStore } from '../../hooks/useToast'
 import { BUILTIN_RIG_PROFILES, DEFAULT_RIG_PROFILE, normalizeRigProfile } from '../../data/rigProfiles'
 import { getAllRigProfiles } from '../../utils/db'
@@ -121,7 +122,7 @@ export default function MotionPanel() {
           </button>
         </div>
         <p className="text-xs text-slate-400">
-          {activeRig.description} <span className="text-slate-500">· {activeRig.channels.length} channels · {exprCount} expressions · {gestCount} gestures · ≤{activeRig.constraints.maxEventsPerMinute}/min</span>
+          {activeRig.description} <span className="text-slate-400">· {activeRig.channels.length} channels · {exprCount} expressions · {gestCount} gestures · ≤{activeRig.constraints.maxEventsPerMinute}/min</span>
         </p>
         {showEditor && (
           <RigProfileEditor
@@ -145,29 +146,29 @@ export default function MotionPanel() {
         <div className="grid gap-4 md:grid-cols-2">
           <div className="space-y-3">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Scene</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Scene</label>
               <select value={sceneId} onChange={(e) => setSceneId(e.target.value)} className="input-field w-full">
                 {MOTION_SCENES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select>
-              <p className="text-xs text-slate-500 mt-1">{MOTION_SCENES.find((s) => s.id === sceneId)?.direction}</p>
+              <p className="text-xs text-slate-400 mt-1">{MOTION_SCENES.find((s) => s.id === sceneId)?.direction}</p>
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Extra direction (optional, AI only)</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Extra direction (optional, AI only)</label>
               <input value={sceneDirection} onChange={(e) => setSceneDirection(e.target.value)} placeholder="e.g. a child just asked if they're real" className="input-field w-full" />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Source line (optional — adds speech-sync markers)</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Source line (optional — adds speech-sync markers)</label>
               <textarea value={sourceLine} onChange={(e) => setSourceLine(e.target.value)} rows={2} placeholder="The line they are performing, if any." className="input-field w-full resize-y" />
             </div>
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Duration: {durationSec}s</label>
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-1">Duration: {durationSec}s</label>
               <input type="range" min={1} max={MAX_SCRIPT_DURATION_MS / 1000} value={durationSec} onChange={(e) => setDurationSec(Number(e.target.value))} className="w-full accent-orange-500" />
             </div>
           </div>
 
           <div className="space-y-3">
             <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs space-y-1.5">
-              <p className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Compiled motion style</p>
+              <p className="text-[11px] font-bold uppercase tracking-widest text-slate-400">Compiled motion style</p>
               <div className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono tabular-nums text-slate-300">
                 <span>expressiveness <b className="text-white">{style.expressivenessScore}</b></span>
                 <span>stillness <b className="text-white">{style.stillnessTolerance}</b></span>
@@ -192,7 +193,7 @@ export default function MotionPanel() {
                 <span>Generate locally</span>
               </button>
             </div>
-            {!hasKey && <p className="text-xs text-slate-500">No API key set — local generation still works from the compiled style.</p>}
+            {!hasKey && <p className="text-xs text-slate-400">No API key set — local generation still works from the compiled style.</p>}
             {lastWarnings.length > 0 && (
               <ul className="text-xs text-amber-300 bg-amber-950/30 border border-amber-900/40 rounded-lg p-2 space-y-0.5">
                 {lastWarnings.map((w, i) => <li key={i}>{w}</li>)}
@@ -205,13 +206,18 @@ export default function MotionPanel() {
       {/* Scripts */}
       <section className="bg-slate-800/50 rounded-xl border border-slate-700 p-4 space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h3 className="text-sm font-semibold text-white flex-1">Scripts <span className="text-slate-500 font-normal">({scripts.length} saved with this character)</span></h3>
+          <h3 className="text-sm font-semibold text-white flex-1">Scripts <span className="text-slate-400 font-normal">({scripts.length} saved with this character)</span></h3>
           <button type="button" disabled={!selected} onClick={handleExport} className="btn-secondary text-xs flex items-center gap-1.5"><Download size={13} /> Export JSON</button>
-          <button type="button" disabled={!selected} onClick={() => { deleteMotionScript(selectedIndex); setSelectedIndex(0) }} className="btn-danger text-xs flex items-center gap-1.5"><Trash2 size={13} /> Delete</button>
+          <button type="button" disabled={!selected} onClick={async () => {
+            const ok = await confirmAction({ title: 'Delete this motion script?', message: 'It is removed from this character. This cannot be undone.', confirmLabel: 'Delete', danger: true })
+            if (ok !== 'confirm') return
+            deleteMotionScript(selectedIndex)
+            setSelectedIndex(0)
+          }} className="btn-danger text-xs flex items-center gap-1.5"><Trash2 size={13} /> Delete</button>
         </div>
 
         {scripts.length === 0 ? (
-          <p className="text-sm text-slate-500">Nothing yet. Pick a scene and generate a script.</p>
+          <p className="text-sm text-slate-400">Nothing yet. Pick a scene and generate a script.</p>
         ) : (
           <>
             <div className="flex flex-wrap gap-1.5">

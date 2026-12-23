@@ -7,6 +7,7 @@ import { compileLore, getRangeBin, getGenericAttributeDescription } from '../../
 import { getRoleplayTip } from '../../data/definitions'
 import { OCEAN_DERIVED_IDS, describeDerivation } from '../../data/options/oceanDerivation'
 import FormField from './FormField'
+import { bodyPlanOf, fieldAppliesTo } from '../../data/bodyPlans'
 
 export default function CharacterForm({ section, onContextChange }) {
   const sectionData = CHARACTER_SECTIONS[section]
@@ -63,17 +64,19 @@ export default function CharacterForm({ section, onContextChange }) {
     onContextChange({ title, description, tip, stats })
   }
 
-  const visibleFields = sectionData.fields.filter((field) => {
+  const applicable = sectionData.fields.filter((field) => fieldAppliesTo(field.id, character))
+  const hiddenCount = sectionData.fields.filter((f) => !f.conditional && !fieldAppliesTo(f.id, character)).length
+  const visibleFields = applicable.filter((field) => {
     if (!field.conditional) return true
     return character[field.conditional.field] === field.conditional.value
   })
 
   return (
     <div className="max-w-5xl mx-auto animate-fade-in">
-      <div className="mb-8 flex justify-between items-end border-b border-slate-700 pb-4">
-        <div>
-          <h2 className="text-2xl font-bold text-white mb-1">{sectionData.label}</h2>
-          <p className="text-slate-400 text-sm">{sectionData.description}</p>
+      <div className="mb-6 flex flex-wrap justify-between items-end gap-3 border-b border-slate-700 pb-4">
+        <div className="min-w-0 flex-1 basis-64">
+          <h2 className="sr-only">{sectionData.label}</h2>
+          <p className="text-slate-300 text-sm">{sectionData.description}</p>
         </div>
         <div className="flex flex-wrap gap-2 shrink-0">
           {section === 'psychology' && (
@@ -110,6 +113,11 @@ export default function CharacterForm({ section, onContextChange }) {
         </div>
       </div>
 
+      {hiddenCount > 0 && (
+        <p className="text-xs text-slate-400 mb-4 -mt-2">
+          {hiddenCount} human-body field{hiddenCount === 1 ? ' is' : 's are'} hidden for the {bodyPlanOf(character)} body plan. Change Body Plan on Identity to show {hiddenCount === 1 ? 'it' : 'them'}.
+        </p>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
         {visibleFields.map((field) => (
           <FormField

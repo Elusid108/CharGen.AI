@@ -1,9 +1,10 @@
 import React from 'react'
-import { Bone, Clapperboard, Palette, Layers, Scissors, Puzzle, FileOutput, Printer, Package, Download, XCircle, Loader2, Globe, RefreshCw } from 'lucide-react'
+import { Bone, Clapperboard, Palette, Layers, Scissors, Puzzle, FileOutput, Package, Download, XCircle, Loader2, Globe, RefreshCw } from 'lucide-react'
 import { formatCredits } from '../../utils/tripoCredits'
 import { JOB_KIND_LABELS } from '../../utils/tripoJobSchemas'
 import { fileKeyLabel } from '../../utils/studioFiles'
 import HistoryList from './HistoryList'
+import PrintSection from './PrintSection'
 
 const TRANSPORT_COPY = {
   'custom-proxy': { label: 'Via your proxy', tone: 'text-emerald-400' },
@@ -29,7 +30,7 @@ function Action({ icon: Icon, label, hint, onClick, disabled, tone = 'default', 
       <Icon size={14} className="shrink-0" />
       <span className="flex-1 min-w-0">
         <span className="block truncate">{label}</span>
-        {hint ? <span className="block text-[10px] text-slate-500 truncate">{hint}</span> : null}
+        {hint ? <span className="block text-[11px] text-slate-400 line-clamp-2">{hint}</span> : null}
       </span>
     </button>
   )
@@ -53,6 +54,8 @@ export default function ActionRail({
   onRestore,
   onDelete,
   onRefreshBalance,
+  printDefaults,
+  onResizePrint,
 }) {
   const ready = record?.status === 'success' && !!record?.taskId
   const hasRig = !!record?.rig?.taskId
@@ -68,15 +71,15 @@ export default function ActionRail({
           <span className="font-mono text-slate-200 flex items-center gap-1">
             {tripoApiKey ? (balance ? `${formatCredits(balance.balance)} cr` : '—') : 'no key'}
             {tripoApiKey ? (
-              <button type="button" onClick={onRefreshBalance} className="text-slate-500 hover:text-slate-200" aria-label="Refresh balance"><RefreshCw size={11} /></button>
+              <button type="button" onClick={onRefreshBalance} className="btn-icon" aria-label="Refresh balance" title="Refresh balance"><RefreshCw size={12} /></button>
             ) : null}
           </span>
         </div>
-        <p className={`text-[10px] flex items-start gap-1 ${transport.tone}`}><Globe size={11} className="shrink-0 mt-0.5" />{transport.label}</p>
+        <p className={`text-[11px] flex items-start gap-1 ${transport.tone}`}><Globe size={11} className="shrink-0 mt-0.5" />{transport.label}</p>
       </div>
 
       {!record ? (
-        <p className="text-xs text-slate-500">Pick an asset on the left, or press + next to a source to generate one.</p>
+        <p className="text-xs text-slate-400">Pick an asset on the left, or press + next to a source to generate one.</p>
       ) : (
         <>
           {busy && activeJob ? (
@@ -97,7 +100,7 @@ export default function ActionRail({
           ) : null}
 
           <section className="space-y-1.5">
-            <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Build</p>
+            <p className="text-[11px] uppercase tracking-widest text-slate-400 font-bold">Build</p>
             <Action icon={Bone} label={hasRig ? `Re-rig (${record.rig.type}, ${record.rig.spec})` : 'Rig…'} hint="Free rig-check, then 25 credits" onClick={() => onJob('rig')} disabled={!ready || busy} testId="action-rig" />
             <Action icon={Clapperboard} label={record.animations?.length ? `Animate… (${record.animations.length} clips)` : 'Animate…'} hint={hasRig ? '10 credits per preset clip' : 'Rig first'} onClick={() => onJob('retarget')} disabled={!ready || !hasRig || busy} testId="action-animate" />
             <Action icon={Palette} label={isPrint ? 'Make animation version…' : 'Re-texture…'} hint={isPrint ? 'Texture this print mesh for games' : 'New PBR texture pass, keeps geometry'} onClick={() => onJob('texture')} disabled={!ready || busy} />
@@ -106,16 +109,19 @@ export default function ActionRail({
             <Action icon={Puzzle} label="Complete parts…" hint="Fill occluded geometry" onClick={() => onJob('complete')} disabled={!ready || busy} />
           </section>
 
+          {printDefaults ? (
+            <PrintSection record={record} defaults={printDefaults} ready={ready} busy={busy} onMake={() => onJob('print')} onResize={onResizePrint} />
+          ) : null}
+
           <section className="space-y-1.5">
-            <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Export</p>
-            <Action icon={FileOutput} label="Convert…" hint="FBX · glTF · USDZ · OBJ · STL · 3MF" onClick={() => onJob('convert')} disabled={!ready || busy} testId="action-convert" />
-            <Action icon={Printer} label="Make print version…" hint="STL + 3MF, flat base, scaled to mm" onClick={() => onJob('print')} disabled={!ready || busy} testId="action-print" />
+            <p className="text-[11px] uppercase tracking-widest text-slate-400 font-bold">Export</p>
+            <Action icon={FileOutput} label="Convert…" hint="FBX · glTF · USDZ · OBJ" onClick={() => onJob('convert')} disabled={!ready || busy} testId="action-convert" />
             {onExport ? <Action icon={Package} label="Export bundle…" hint="ZIP laid out for Unity / Unreal / glTF / USDZ / print" onClick={onExport} disabled={!ready} tone="primary" testId="action-export" /> : null}
             <Action icon={Download} label={viewKey ? `Download ${fileKeyLabel(viewKey)}` : 'Download file'} hint={viewKey || ''} onClick={() => onDownload(viewKey)} disabled={!viewKey} testId="action-download" />
           </section>
 
           <section className="space-y-1.5">
-            <p className="text-[10px] uppercase tracking-widest text-slate-500 font-bold">Versions</p>
+            <p className="text-[11px] uppercase tracking-widest text-slate-400 font-bold">Versions</p>
             <HistoryList generatedModels={generatedModels} target={target} selectedId={record.id} onSelect={onSelectVersion} onRestore={onRestore} onDelete={onDelete} />
           </section>
         </>

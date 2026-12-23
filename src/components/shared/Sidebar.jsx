@@ -1,17 +1,20 @@
-import React from 'react'
+import React, { useState } from 'react'
 import {
   Fingerprint, Dumbbell, ScanFace, Footprints, Brain, BookOpen,
   MessagesSquare, Flame, Sparkles, Upload, Shirt, BookMarked,
-  Settings, Dice5, Save, ChevronLeft, Dna, Loader2, Activity, Milestone, Box
+  Settings, Dice5, Save, ChevronLeft, ChevronDown, Dna, Loader2, Activity, Milestone, Box
 } from 'lucide-react'
 import { APP_VERSION } from '../../appVersion'
 import { SHEET_TABS } from '../../data/sheetTabs'
+import { MATURE_TAB_IDS, withoutMature } from '../../data/mature'
 import { randomSeed } from '../../utils/rng'
 import SeedControl from './SeedControl'
 import { useCharacterStore } from '../../hooks/useCharacter'
 import { useToastStore } from '../../hooks/useToast'
-import { saveCharacter } from '../../utils/db'
-import { compressSaveAssets } from '../../utils/imageUtils'
+import { saveCurrentToLibrary, sheetHasData } from '../../hooks/librarySave'
+import { confirmAction } from '../../hooks/useConfirm'
+
+const isNarrow = () => typeof window !== 'undefined' && window.innerWidth < 1024
 
 const ICON_MAP = {
   Fingerprint, Dumbbell, ScanFace, Footprints, Brain, BookOpen,
@@ -20,14 +23,14 @@ const ICON_MAP = {
 
 const SPECIAL_TABS = [
   { id: 'generate', icon: Sparkles, label: 'Generation Studio', color: 'purple' },
+  { id: 'studio3d', icon: Box, label: '3D Studio', color: 'cyan' },
   { id: 'chat', icon: MessagesSquare, label: 'Chat', color: 'cyan' },
   { id: 'wardrobe', icon: Shirt, label: 'Wardrobe', color: 'amber' },
   { id: 'motion', icon: Activity, label: 'Motion Studio', color: 'orange' },
-  { id: 'studio3d', icon: Box, label: '3D Studio', color: 'cyan' },
+  { id: 'analyze', icon: Upload, label: 'Analyze Image', color: 'pink' },
   { id: 'library', icon: BookMarked, label: 'Library', color: 'emerald' },
 ]
 
-const ANALYZE_TAB = { id: 'analyze', icon: Upload, label: 'Analyze Image', color: 'pink' }
 
 export default function Sidebar({ currentTab, onTabChange, sidebarOpen, onToggleSidebar, onOpenSettings }) {
   const randomizeAll = useCharacterStore(s => s.randomizeAll)
@@ -37,29 +40,39 @@ export default function Sidebar({ currentTab, onTabChange, sidebarOpen, onToggle
   const setCharacterSeed = useCharacterStore(s => s.setCharacterSeed)
   const toggleSeedLock = useCharacterStore(s => s.toggleSeedLock)
   const isGenerating = useCharacterStore(s => s.isGenerating)
-  const getSaveData = useCharacterStore(s => s.getSaveData)
-  const setCharacterId = useCharacterStore(s => s.setCharacterId)
+  const character = useCharacterStore(s => s.character)
+  const showMature = useCharacterStore(s => s.showMature)
+  const sheetTabs = withoutMature(SHEET_TABS, MATURE_TAB_IDS, showMature)
   const addToast = useToastStore(s => s.addToast)
+  const [isSaving, setIsSaving] = useState(false)
+  const [showSeed, setShowSeed] = useState(false)
+
+  const go = (tab) => {
+    onTabChange(tab)
+    if (isNarrow()) onToggleSidebar()
+  }
 
   const handleSave = async () => {
+    setIsSaving(true)
     try {
-      const data = getSaveData()
-      const compressed = await compressSaveAssets(data)
-      await saveCharacter(compressed)
-      setCharacterId(compressed.id)
-      useCharacterStore.setState({
-        generatedImages: compressed.generatedImages,
-        generatedModels: compressed.generatedModels,
-        wardrobe: compressed.wardrobe,
-        ...(compressed.chat ? { chat: compressed.chat } : {}),
-      })
+      await saveCurrentToLibrary()
       addToast('Character saved to library!', 'success')
     } catch (e) {
       addToast('Failed to save: ' + e.message, 'error')
+    } finally {
+      setIsSaving(false)
     }
   }
 
-  const handleRandomize = () => {
+  const handleRandomize = async () => {
+    if (sheetHasData(character)) {
+      const ok = await confirmAction({
+        title: 'Reroll this character?',
+        message: 'Every unlocked field gets a new value. Locked fields stay. Save first if you want to keep this version.',
+        confirmLabel: 'Reroll',
+      })
+      if (ok !== 'confirm') return
+    }
     const result = randomizeAll()
     addToast(`Rolled a new character (seed ${result.seed}).`, 'success')
   }
@@ -67,52 +80,55 @@ export default function Sidebar({ currentTab, onTabChange, sidebarOpen, onToggle
   if (!sidebarOpen) return null
 
   return (
-    <aside className="w-64 bg-slate-900 border-r border-slate-800 flex flex-col z-20 shadow-xl shrink-0">
+    <>
+    <div className="fixed inset-0 z-30 bg-black/60 lg:hidden" onClick={onToggleSidebar} aria-hidden="true" />
+    <aside className="w-64 bg-slate-900 border-r border-slate-800 flex flex-col shadow-xl shrink-0 fixed inset-y-0 left-0 z-40 lg:static lg:z-20" aria-label="Main navigation">
       {/* Logo */}
-      <div className="p-6 border-b border-slate-800">
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold text-white tracking-tight flex items-center gap-2">
-            <Dna className="text-blue-500" size={22} />
+      <div className="px-4 py-3 border-b border-slate-800">
+        <div className="flex items-center justify-between gap-2">
+          <div className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
+            <Dna className="text-blue-500" size={20} />
             <span>CharGen<span className="text-blue-500">.AI</span></span>
-          </h1>
-          <button
-            onClick={onToggleSidebar}
-            className="text-slate-500 hover:text-white transition-colors lg:hidden"
-          >
-            <ChevronLeft size={18} />
-          </button>
+          </div>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800"
+              aria-label="Settings"
+              title="Settings"
+            >
+              <Settings size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              className="p-1.5 rounded-md text-slate-400 hover:text-white hover:bg-slate-800"
+              aria-label="Hide sidebar"
+              title="Hide sidebar"
+            >
+              <ChevronLeft size={16} />
+            </button>
+          </div>
         </div>
-        <p className="text-xs text-slate-500 mt-1">Universal Character Engine</p>
-        <p className="text-[10px] text-slate-600 font-mono tabular-nums mt-0.5">v{APP_VERSION}</p>
+        <p className="text-[11px] text-slate-400">Universal Character Engine · <span className="font-mono tabular-nums">v{APP_VERSION}</span></p>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 overflow-y-auto py-4 space-y-0.5">
-        {/* Image Analysis — pinned above character sections */}
-        <button
-          type="button"
-          onClick={() => onTabChange(ANALYZE_TAB.id)}
-          className={`nav-item ${
-            currentTab === ANALYZE_TAB.id
-              ? 'bg-slate-800/80 text-pink-400 border-pink-500'
-              : 'nav-item-inactive'
-          }`}
-        >
-          <Upload size={16} className="shrink-0" />
-          <span className="truncate">{ANALYZE_TAB.label}</span>
-        </button>
-
+      <nav className="flex-1 overflow-y-auto py-2">
         {/* Character Form Tabs */}
-        <div className="px-4 mb-2 mt-3">
-          <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Character</span>
+        <div className="px-4 mb-1 mt-1">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Character</span>
         </div>
-        {SHEET_TABS.map((tab) => {
+        {sheetTabs.map((tab) => {
           const Icon = ICON_MAP[tab.icon] || Fingerprint
           const isActive = currentTab === tab.id
           return (
             <button
               key={tab.id}
-              onClick={() => onTabChange(tab.id)}
+              type="button"
+              onClick={() => go(tab.id)}
+              aria-current={isActive ? 'page' : undefined}
               className={`nav-item ${isActive ? 'nav-item-active' : 'nav-item-inactive'}`}
             >
               <Icon size={16} className="shrink-0" />
@@ -122,8 +138,8 @@ export default function Sidebar({ currentTab, onTabChange, sidebarOpen, onToggle
         })}
 
         {/* Divider */}
-        <div className="px-4 pt-4 pb-2">
-          <span className="text-[10px] font-bold text-slate-600 uppercase tracking-widest">Tools</span>
+        <div className="px-4 pt-3 pb-1">
+          <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Tools</span>
         </div>
 
         {/* Special Tabs */}
@@ -140,7 +156,9 @@ export default function Sidebar({ currentTab, onTabChange, sidebarOpen, onToggle
           return (
             <button
               key={tab.id}
-              onClick={() => onTabChange(tab.id)}
+              type="button"
+              onClick={() => go(tab.id)}
+              aria-current={isActive ? 'page' : undefined}
               className={`nav-item ${isActive ? colorClasses[tab.color] : 'nav-item-inactive'}`}
             >
               <tab.icon size={16} className="shrink-0" />
@@ -151,52 +169,62 @@ export default function Sidebar({ currentTab, onTabChange, sidebarOpen, onToggle
       </nav>
 
       {/* Bottom Actions */}
-      <div className="p-4 border-t border-slate-800 space-y-2">
-        <button
-          onClick={onOpenSettings}
-          className="w-full py-2 px-4 text-slate-500 hover:text-slate-300 hover:bg-slate-800 rounded-lg text-sm flex items-center justify-center gap-2 transition-all"
-        >
-          <Settings size={14} />
-          <span>Settings</span>
-        </button>
-        <button
-          onClick={handleSave}
-          className="btn-secondary w-full flex items-center justify-center gap-2 text-sm"
-        >
-          <Save size={14} />
-          <span>Save to Library</span>
-        </button>
-        <SeedControl
-          compact
-          label="Character seed"
-          seed={characterSeed}
-          locked={seedLocked}
-          onToggleLock={toggleSeedLock}
-          onChange={setCharacterSeed}
-          onRandomize={randomSeed}
-          emptyLabel="No seed (imported)"
-          disabled={isGenerating}
-        />
-        <button
-          type="button"
-          disabled={isGenerating}
-          onClick={handleRandomize}
-          className="btn-primary w-full flex items-center justify-center gap-2 text-sm disabled:opacity-50 disabled:pointer-events-none"
-        >
-          <Dice5 size={14} />
-          <span>Randomize All</span>
-        </button>
+      <div className="p-3 border-t border-slate-800 space-y-2">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            disabled={isGenerating}
+            onClick={() => void handleRandomize()}
+            className="btn-primary flex items-center justify-center gap-1.5 text-sm px-2"
+            title="Roll every unlocked field from the character seed"
+          >
+            <Dice5 size={14} />
+            <span>Randomize</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={isSaving}
+            className="btn-secondary flex items-center justify-center gap-1.5 text-sm px-2"
+          >
+            {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+            <span>{isSaving ? 'Saving…' : 'Save'}</span>
+          </button>
+        </div>
         <button
           type="button"
           disabled={isGenerating}
           onClick={() => void enrichWithAi({ scope: 'all' })}
           title="Fill blank name / custom text fields with Gemini"
-          className="btn-secondary w-full flex items-center justify-center gap-2 text-sm disabled:opacity-50 disabled:pointer-events-none"
+          className="btn-secondary w-full flex items-center justify-center gap-2 text-sm"
         >
           {isGenerating ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
           <span>{isGenerating ? 'Enriching…' : 'Enrich with AI'}</span>
         </button>
+        <button
+          type="button"
+          onClick={() => setShowSeed((x) => !x)}
+          aria-expanded={showSeed}
+          className="w-full flex items-center justify-between text-[11px] uppercase tracking-wide text-slate-400 hover:text-slate-200 px-1"
+        >
+          <span>Character seed{characterSeed != null ? ` · ${characterSeed}` : ''}{seedLocked ? ' (locked)' : ''}</span>
+          <ChevronDown size={14} className={`transition-transform ${showSeed ? 'rotate-180' : ''}`} />
+        </button>
+        {showSeed && (
+          <SeedControl
+            compact
+            label="Character seed"
+            seed={characterSeed}
+            locked={seedLocked}
+            onToggleLock={toggleSeedLock}
+            onChange={setCharacterSeed}
+            onRandomize={randomSeed}
+            emptyLabel="No seed (imported)"
+            disabled={isGenerating}
+          />
+        )}
       </div>
     </aside>
+    </>
   )
 }

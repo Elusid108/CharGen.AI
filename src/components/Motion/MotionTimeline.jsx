@@ -69,7 +69,7 @@ export default function MotionTimeline({ script }) {
   }, [lanes, playheadMs])
 
   if (!script) {
-    return <p className="text-sm text-slate-500">No script selected.</p>
+    return <p className="text-sm text-slate-400">No script selected.</p>
   }
 
   const pct = (ms) => `${Math.min(100, Math.max(0, (ms / durationMs) * 100))}%`
@@ -124,7 +124,7 @@ export default function MotionTimeline({ script }) {
                     className={`absolute top-1.5 h-7 rounded border ${lane.color} ${isActive ? 'ring-2 ring-white/70' : ''} overflow-hidden`}
                     style={{ left: pct(ev.tMs), width: `${width}%`, minWidth: 6, opacity: ev.intensity != null ? 0.45 + ev.intensity * 0.55 : 1 }}
                   >
-                    <span className="block px-1 text-[10px] leading-7 text-white whitespace-nowrap">{labelFor(ev)}</span>
+                    <span className="block px-1 text-[11px] leading-7 text-white whitespace-nowrap">{labelFor(ev)}</span>
                   </div>
                 )
               })}

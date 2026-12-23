@@ -26,7 +26,7 @@ export const MESH_PROFILES = {
   print: {
     id: 'print',
     label: '3D print',
-    hint: 'Untextured, detailed geometry, flattened base, pivot at centre-bottom, scaled to a height in mm.',
+    hint: 'Untextured, detailed geometry for a miniature. Make print files afterwards for STL / 3MF at your table scale, with a base.',
     generation: {
       model: DEFAULT_MODEL,
       texture: false,

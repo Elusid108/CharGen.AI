@@ -9,6 +9,7 @@ import { parseFileKey, assetBaseName, safeFileStem } from './tripoModels'
 import { PRESET_BY_ID, CONVERT_FORMATS } from './tripoEndpoints'
 import { estimateJobCredits } from './tripoCredits'
 import { buildConvertPayload } from './tripoEndpoints'
+import { printFileTag } from './printSpec'
 
 export const EXPORT_TARGETS = {
   unity_unreal: {
@@ -32,7 +33,7 @@ export const EXPORT_TARGETS = {
   print: {
     id: 'print',
     label: '3D print',
-    hint: 'STL + 3MF, flat base, pivot at centre-bottom, scaled to the print height.',
+    hint: 'STL + 3MF miniature: upright, exact height in mm, optional round base.',
     folder: 'print',
   },
 }
@@ -76,13 +77,14 @@ export function targetStatus(record, targetId) {
       break
     case 'print': {
       const both = has(record, 'convert.STL.stl') && has(record, 'convert.3MF.3mf')
-      const cost = convertCost('STL', { flattenBottom: true, pivotToCenterBottom: true }) + convertCost('3MF', { flattenBottom: true, pivotToCenterBottom: true })
+      // One STL convert makes both files; the 3MF is built in the app.
+      const cost = convertCost('STL', { flattenBottom: true, pivotToCenterBottom: true })
       if (both) {
         present.push('convert.STL.stl', 'convert.3MF.3mf')
       } else {
         const job = { kind: 'print', preset: {} }
         if (!has(record, 'convert.STL.stl')) missing.push({ fileKey: 'convert.STL.stl', label: 'STL (print version)', job, estimatedCredits: cost, optional: false, reason: 'STL (print version)' })
-        if (!has(record, 'convert.3MF.3mf')) missing.push({ fileKey: 'convert.3MF.3mf', label: '3MF (print version)', job, estimatedCredits: has(record, 'convert.STL.stl') ? cost / 2 : 0, optional: false, reason: '3MF (print version)' })
+        if (!has(record, 'convert.3MF.3mf')) missing.push({ fileKey: 'convert.3MF.3mf', label: '3MF (print version)', job, estimatedCredits: has(record, 'convert.STL.stl') ? cost : 0, optional: false, reason: '3MF (print version)' })
       }
       break
     }
@@ -128,7 +130,7 @@ export function planBundle(record, { targets = TARGET_IDS, characterName = 'char
   const want = new Set(targets)
   const add = (path, fileKey, kind, tg) => entries.push({ path: `${base}/${path}`, fileKey, kind, targets: tg })
   const files = record?.files || {}
-  const heightMm = record?.printSpec?.heightMm || 100
+  const printTag = printFileTag(record?.printSpec)
 
   for (const s of sources) entries.push({ path: `${base}/source/${safeFileStem(s.name).toLowerCase()}.${s.ext || 'jpg'}`, kind: 'source', source: s.name, targets: [] })
   if (files['preview.jpg']) add('source/preview.jpg', 'preview.jpg', 'file', [])
@@ -156,8 +158,8 @@ export function planBundle(record, { targets = TARGET_IDS, characterName = 'char
         else if (fmt === 'GLTF' && want.has('gltf')) add('model/gltf', key, 'archive', ['gltf'])
         else if (fmt === 'OBJ' && (want.has('gltf') || want.has('print'))) add('model/obj', key, 'archive', ['gltf', 'print'])
         else if (fmt === 'USDZ' && want.has('usdz')) add(`model/usdz/${base}.usdz`, key, 'file', ['usdz'])
-        else if (fmt === 'STL' && want.has('print')) add(`print/${base}_${heightMm}mm.stl`, key, 'file', ['print'])
-        else if (fmt === '3MF' && want.has('print')) add(`print/${base}_${heightMm}mm.3mf`, key, 'file', ['print'])
+        else if (fmt === 'STL' && want.has('print')) add(`print/${base}_${printTag}.stl`, key, 'file', ['print'])
+        else if (fmt === '3MF' && want.has('print')) add(`print/${base}_${printTag}.3mf`, key, 'file', ['print'])
         break
       }
       case 'segment':
@@ -233,7 +235,7 @@ export function readmeText(manifest) {
   lines.push('  model/usdz/      USDZ for Apple AR Quick Look / USD pipelines')
   lines.push('  animations/      one GLB per preset clip (geometry + skinned clip), e.g. name@walk.glb')
   lines.push('  lod/             decimated meshes, lod1 = highest remaining face count')
-  lines.push('  print/           STL + 3MF, flat base, pivot at centre-bottom, scaled to the print height in the file name')
+  lines.push('  print/           STL + 3MF in millimetres, Z up, figure height (and base) in the file name')
   lines.push('  manifest.json    everything below as data (ids, Tripo task ids, options, credits, missing files)')
   lines.push('')
   lines.push('Units: Tripo exports in metres with auto-size. If an FBX imports 100× too small or large, set the')
@@ -244,7 +246,8 @@ export function readmeText(manifest) {
   lines.push('Unreal: import FBX with Skeletal Mesh; retarget with the UE5 Mixamo-compatible IK Rig; textures import beside the FBX.')
   lines.push('Godot / three.js: load model/glb directly; animations/*.glb carry a clip each (AnimationMixer / AnimationPlayer).')
   lines.push('VRM: open model/glb in Blender or Unity with UniVRM, map humanoid bones from the Mixamo names, export VRM.')
-  lines.push('Print: slice print/*.stl or *.3mf; the model is already on a flat base at the height in the file name.')
+  lines.push('Print: slice print/*.stl or *.3mf. Files are in millimetres, Z up, standing on the bed; the figure height')
+  lines.push('  in the file name excludes the base. manifest.json printSpec.measured has the overall size and any printability notes.')
   if (manifest.rig) lines.push('')
   if (manifest.rig) lines.push(`Rig: ${manifest.rig.type} / ${manifest.rig.spec} (Tripo task ${manifest.rig.taskId})`)
   if (manifest.animations?.length) lines.push(`Clips: ${manifest.animations.map((c) => c.label).join(', ')}`)

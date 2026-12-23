@@ -37,7 +37,10 @@ import {
   removeAssetRecord,
   restoreArchivedRecord,
   assetFileName,
+  PRINT_SOURCE_KEY,
 } from './tripoModels'
+import { parseStl, preparePrintMesh, threeMfPackageFiles, writeBinaryStl } from './stlPrint'
+import { baseLabel } from './printSpec'
 import { deleteAssetModels, getModelBlob } from './db'
 import { generateId } from './imageUtils'
 import {
@@ -50,6 +53,8 @@ import {
   registerJobHandler,
   requireTripoKey,
   runAssetJob,
+  assertAssetIdle,
+  storeLocalFile,
   store,
   toast,
 } from './tripoJobRunner'
@@ -336,22 +341,75 @@ export function convertFileKey(format) {
 }
 
 const convertHandler = ({ target, params }) => ({
-  label: `Converting to ${params?.format || 'file'}`,
+  label: params?.print ? 'Making print files' : `Converting to ${params?.format || 'file'}`,
   onSuccess: async ({ task, capture }) => {
     const { modelUrl } = extractArtifactUrls(task.output)
-    const fileKey = convertFileKey(params.format)
+    const fileKey = params?.print ? PRINT_SOURCE_KEY : convertFileKey(params.format)
     const keys = []
     if (modelUrl) keys.push((await capture({ fileKey, url: modelUrl, taskId: task.task_id })).key)
     patchAsset(target, (rec) => ({ convertTasks: { ...rec.convertTasks, [String(params.format).toUpperCase()]: task.task_id } }))
+    if (params?.print && modelUrl) {
+      try {
+        keys.push(...(await finishPrintFiles({ target, spec: params.print, sourceKey: PRINT_SOURCE_KEY, taskId: task.task_id })).keys)
+      } catch (e) {
+        // Credits are spent: keep Tripo's file as the STL so nothing is lost, and say it is unscaled.
+        const raw = await getAssetFileBlob({ ...target, fileKey: PRINT_SOURCE_KEY })
+        if (raw) keys.push((await storeLocalFile({ target, fileKey: 'convert.STL.stl', blob: raw, taskId: task.task_id })).key)
+        patchAsset(target, (rec) => ({ printSpec: { ...rec.printSpec, measured: null } }))
+        toast(`Saved Tripo's STL as-is; it could not be scaled in the app (${e?.message || 'unreadable mesh'}). Check its size in your slicer.`, 'warning', 8000)
+      }
+    }
     return keys
   },
 })
+
+/**
+ * Stand the STL upright, scale it to the exact figure height, fuse the base, and build the 3MF.
+ * Runs entirely in the browser on a stored file, so it is free and can be repeated.
+ */
+async function finishPrintFiles({ target, spec, sourceKey, taskId = null }) {
+  const blob = await getAssetFileBlob({ ...target, fileKey: sourceKey })
+  if (!blob) throw new Error('the STL is not stored in this browser')
+  const record = getAsset(target)
+  const { tris, report } = preparePrintMesh(parseStl(await blob.arrayBuffer()), {
+    heightMm: spec.heightMm,
+    baseMm: spec.baseMm,
+    referenceBounds: record?.stats?.bounds || null,
+  })
+  const keys = []
+  const stl = new Blob([writeBinaryStl(tris, `CharGen.AI ${report.heightMm}mm`)], { type: 'model/stl' })
+  keys.push((await storeLocalFile({ target, fileKey: 'convert.STL.stl', blob: stl, taskId })).key)
+  if (spec.make3mf !== false) {
+    const { default: JSZip } = await import('jszip')
+    const zip = new JSZip()
+    for (const [path, text] of Object.entries(threeMfPackageFiles(tris, characterLabel()))) zip.file(path, text)
+    const pkg = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', mimeType: 'model/3mf' })
+    keys.push((await storeLocalFile({ target, fileKey: 'convert.3MF.3mf', blob: pkg, taskId })).key)
+  }
+  patchAsset(target, {
+    printSpec: {
+      heightMm: report.heightMm,
+      scaleMm: spec.scaleMm || null,
+      baseMm: report.baseMm,
+      flattenBottom: true,
+      pivotCenterBottom: true,
+      measured: report,
+    },
+  })
+  return { keys, report }
+}
+
+function printSummary(report) {
+  if (!report) return ''
+  const size = `${report.widthMm} x ${report.depthMm} x ${report.totalHeightMm} mm`
+  return `${report.heightMm} mm figure, ${baseLabel(report.baseMm).toLowerCase()} (${size} overall)${report.warnings?.length ? `. ${report.warnings.length} printability note${report.warnings.length > 1 ? 's' : ''} in the stats bar` : ''}`
+}
 registerJobHandler('convert', convertHandler)
 
 /**
  * @param {{ slot, outfitId?, assetId?, format: string, options?: object }} opts — options are buildConvertPayload fields (camelCase)
  */
-export async function startConvertJob({ slot, outfitId = null, assetId = null, format, options = {} }) {
+export async function startConvertJob({ slot, outfitId = null, assetId = null, format, options = {}, print = null }) {
   requireTripoKey()
   const target = resolveTarget({ slot, outfitId, assetId })
   const record = getAsset(target)
@@ -360,7 +418,7 @@ export async function startConvertJob({ slot, outfitId = null, assetId = null, f
   const sourceTaskId = useRig ? record.rig.taskId : record?.taskId
   if (!sourceTaskId || record.status !== 'success') throw new TripoApiError('Generate a 3D mesh first.')
   const payload = buildConvertPayload({ taskId: sourceTaskId, format: fmt, ...options })
-  const params = { format: fmt, options, payload }
+  const params = print ? { format: fmt, options, payload, print } : { format: fmt, options, payload }
   const handler = convertHandler({ target, params })
   const result = await runAssetJob({
     target,
@@ -371,7 +429,12 @@ export async function startConvertJob({ slot, outfitId = null, assetId = null, f
     create: async ({ apiKey, signal }) => ({ taskId: await createTripoTask(apiKey, TRIPO_ROUTES.convert, payload, { signal }) }),
     onSuccess: handler.onSuccess,
   })
-  toast(`${fmt} saved in the app.${spentNote(result)}`, 'success', 5000)
+  if (print) {
+    const measured = getAsset(target)?.printSpec?.measured
+    if (measured) toast(`Print files ready: ${printSummary(measured)}.${spentNote(result)}`, 'success', 7000)
+  } else {
+    toast(`${fmt} saved in the app.${spentNote(result)}`, 'success', 5000)
+  }
   return { target, ...result }
 }
 
@@ -460,18 +523,34 @@ export async function startCompleteJob({ slot, outfitId = null, assetId = null, 
 
 // --- Profiles: print version --------------------------------------------------------------------
 
-/** Convert STL then 3MF with a flattened base, pivot at centre-bottom, scaled to `heightMm`. */
-export async function makePrintVersion({ slot, outfitId = null, assetId = null, heightMm = 100, formats = ['STL', '3MF'] }) {
+/**
+ * One billed STL convert (flat bottom, pivot at centre-bottom), then free in-browser finishing:
+ * exact height in mm, Z-up, optional fused base, and a 3MF built from the same mesh.
+ * No scale factor is sent: Tripo does not document its STL unit, so the app measures instead.
+ */
+export async function makePrintVersion({ slot, outfitId = null, assetId = null, heightMm = 32, baseMm = 0, scaleMm = null, formats = ['STL', '3MF'] }) {
   const target = resolveTarget({ slot, outfitId, assetId })
+  const print = { heightMm, baseMm, scaleMm, make3mf: formats.includes('3MF') }
+  return startConvertJob({ ...target, format: 'STL', options: { flattenBottom: true, flattenBottomThreshold: 0.01, pivotToCenterBottom: true }, print })
+}
+
+/** Free: re-scale / re-base the stored print from Tripo's original STL. */
+export async function resizePrintFiles({ slot, outfitId = null, assetId = null, heightMm, baseMm = 0, scaleMm = null, make3mf = true }) {
+  const target = resolveTarget({ slot, outfitId, assetId })
+  assertAssetIdle(target)
   const record = getAsset(target)
-  const boundsY = Number(record?.stats?.bounds?.[1]) || 0
-  const scaleFactor = boundsY > 0 ? heightMm / (boundsY * 1000) : undefined
-  patchAsset(target, { printSpec: { heightMm, flattenBottom: true, pivotCenterBottom: true } })
-  const results = []
-  for (const format of formats) {
-    results.push(await startConvertJob({ ...target, format, options: { flattenBottom: true, flattenBottomThreshold: 0.01, pivotToCenterBottom: true, scaleFactor } }))
+  // Prints made before 1.14 have no separate source; their STL has no base yet, so it can be the source.
+  const sourceKey = record?.files?.[PRINT_SOURCE_KEY]?.stored ? PRINT_SOURCE_KEY : record?.files?.['convert.STL.stl']?.stored && !record?.printSpec?.measured?.baseMm ? 'convert.STL.stl' : null
+  if (!sourceKey) throw new TripoApiError('Make print files first. The resize works on the stored STL.')
+  const taskId = record.files[sourceKey].taskId
+  if (sourceKey !== PRINT_SOURCE_KEY) {
+    const legacy = await getAssetFileBlob({ ...target, fileKey: sourceKey })
+    await storeLocalFile({ target, fileKey: PRINT_SOURCE_KEY, blob: legacy, taskId })
   }
-  return results
+  const { report } = await finishPrintFiles({ target, spec: { heightMm, baseMm, scaleMm, make3mf }, sourceKey: PRINT_SOURCE_KEY, taskId })
+  await persistCharacterMeta()
+  toast(`Print resized: ${printSummary(report)}. No credits used.`, 'success', 6000)
+  return report
 }
 
 // --- History / files ----------------------------------------------------------------------------

@@ -47,7 +47,7 @@ export default function SeedControl({
               title={locked ? 'Seed locked: Randomize All reuses it' : 'Lock seed so Randomize All reuses it'}
               className="p-0.5 rounded hover:bg-slate-800"
             >
-              {locked ? <Lock size={12} className="text-amber-400" /> : <Unlock size={12} className="text-slate-500" />}
+              {locked ? <Lock size={12} className="text-amber-400" /> : <Unlock size={12} className="text-slate-400" />}
             </button>
           )}
           {label}

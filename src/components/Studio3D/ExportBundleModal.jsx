@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
-import { X, Package, Loader2, Check, AlertTriangle } from 'lucide-react'
+import { Package, Loader2, Check, AlertTriangle } from 'lucide-react'
+import Modal from '../shared/Modal'
 import { useCharacterStore } from '../../hooks/useCharacter'
 import { useToastStore } from '../../hooks/useToast'
 import { APP_VERSION } from '../../appVersion'
@@ -24,7 +25,7 @@ export default function ExportBundleModal({ target, record, onClose, onGenerateM
   const generatedImages = useCharacterStore((s) => s.generatedImages)
   const wardrobe = useCharacterStore((s) => s.wardrobe)
   const addToast = useToastStore((s) => s.addToast)
-  const [targets, setTargets] = useState(() => (record.profile === 'print' ? ['print'] : ['unity_unreal', 'gltf']))
+  const [targets, setTargets] = useState(() => (record.profile === 'print' || Object.keys(record.files || {}).some((k) => /\.(stl|3mf)$/i.test(k)) ? ['print'] : ['unity_unreal', 'gltf']))
   const [building, setBuilding] = useState(false)
 
   const outfit = record.slot === 'outfit' ? (wardrobe || []).find((o) => o.id === record.outfitId) : null
@@ -75,17 +76,32 @@ export default function ExportBundleModal({ target, record, onClose, onGenerateM
     }
   }
 
-  return (
-    <div className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4">
-      <div className="bg-slate-900 border border-slate-700 rounded-xl p-6 max-w-xl w-full shadow-2xl max-h-[90vh] overflow-y-auto" data-testid="export-modal">
-        <div className="flex justify-between items-start gap-3 mb-4">
-          <div>
-            <h3 className="text-lg font-bold text-white flex items-center gap-2"><Package size={18} className="text-cyan-400" /> Export bundle</h3>
-            <p className="text-xs text-slate-400 mt-1">One ZIP, laid out by engine convention, with a manifest and README. Nothing here calls Tripo; missing files are listed with their cost.</p>
-          </div>
-          <button type="button" onClick={onClose} className="text-slate-400 hover:text-white" aria-label="Close"><X size={18} /></button>
-        </div>
+  const footer = (
+    <div className="flex flex-wrap gap-2 justify-end">
+      {gap.jobs.length > 0 && onGenerateMissing ? gap.jobs.map((job, i) => (
+        <button key={`${job.kind}-${i}`} type="button" onClick={() => onGenerateMissing(job.kind, job.preset)} className="btn-secondary text-sm" disabled={building}>
+          Generate {job.kind === 'print' ? 'print files' : `${job.preset?.format || job.kind}`}…
+        </button>
+      )) : null}
+      <button type="button" onClick={onClose} className="btn-secondary text-sm" disabled={building}>Cancel</button>
+      <button type="button" onClick={() => void build()} className="btn-primary text-sm flex items-center gap-1" disabled={building || !targets.length} data-testid="build-bundle">
+        {building ? <Loader2 size={14} className="animate-spin" /> : <Package size={14} />} Build ZIP
+      </button>
+    </div>
+  )
 
+  return (
+    <Modal
+      open
+      size="lg"
+      onClose={building ? undefined : onClose}
+      dismissible={!building}
+      testId="export-modal"
+      icon={<Package size={18} className="text-cyan-400" />}
+      title="Export bundle"
+      description="One ZIP, laid out by engine convention, with a manifest and README. Nothing here calls Tripo; missing files are listed with their cost."
+      footer={footer}
+    >
         <div className="space-y-2 mb-4">
           {TARGET_IDS.map((id) => {
             const t = EXPORT_TARGETS[id]
@@ -105,7 +121,7 @@ export default function ExportBundleModal({ target, record, onClose, onGenerateM
                       <span key={m.fileKey} className="text-amber-300 inline-flex items-center gap-1 mr-2"><AlertTriangle size={11} />{m.reason} (~{formatCredits(m.estimatedCredits)} cr)</span>
                     ))}
                     {optional.map((m) => (
-                      <span key={m.fileKey} className="text-slate-500 mr-2">{m.reason} (optional, ~{formatCredits(m.estimatedCredits)} cr)</span>
+                      <span key={m.fileKey} className="text-slate-400 mr-2">{m.reason} (optional, ~{formatCredits(m.estimatedCredits)} cr)</span>
                     ))}
                   </span>
                 </span>
@@ -114,24 +130,12 @@ export default function ExportBundleModal({ target, record, onClose, onGenerateM
           })}
         </div>
 
-        <div className="p-3 rounded-lg bg-slate-800/60 border border-slate-700 text-xs space-y-1 mb-4">
+        <div className="p-3 rounded-lg bg-slate-800/60 border border-slate-700 text-xs space-y-1 ">
           <div className="flex justify-between"><span className="text-slate-400">Files in this bundle</span><span className="font-mono text-slate-200">{plan.entries.length + 2}</span></div>
           <div className="flex justify-between"><span className="text-slate-400">Folder</span><span className="font-mono text-slate-200 truncate ml-3">{plan.base}/</span></div>
           <div className="flex justify-between"><span className="text-slate-400">Credits to complete the selected targets</span><span className="font-mono text-slate-200">{formatCredits(gap.credits)}</span></div>
         </div>
 
-        <div className="flex flex-wrap gap-2 justify-end">
-          {gap.jobs.length > 0 && onGenerateMissing ? (
-            <button type="button" onClick={() => onGenerateMissing(gap.jobs[0].kind, gap.jobs[0].preset)} className="btn-secondary text-sm" disabled={building}>
-              Generate missing: {gap.jobs[0].kind === 'print' ? 'print files' : `${gap.jobs[0].preset?.format || gap.jobs[0].kind}`}…
-            </button>
-          ) : null}
-          <button type="button" onClick={onClose} className="btn-secondary text-sm" disabled={building}>Cancel</button>
-          <button type="button" onClick={() => void build()} className="btn-primary text-sm flex items-center gap-1" disabled={building || !targets.length} data-testid="build-bundle">
-            {building ? <Loader2 size={14} className="animate-spin" /> : <Package size={14} />} Build ZIP
-          </button>
-        </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

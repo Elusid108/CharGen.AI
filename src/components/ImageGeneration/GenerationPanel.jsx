@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react'
 import {
   User, RotateCcw, Shirt, Camera, Download, Maximize2,
-  PenLine, BookOpen, X, Layers, ArrowLeftRight, Redo,
+  PenLine, BookOpen, Layers, ArrowLeftRight, Redo, ChevronDown,
 } from 'lucide-react'
+import ImageLightbox from '../shared/ImageLightbox'
+import { MATURE_LENS_IDS, MATURE_TONE_VALUES, effectiveLens, effectivePresentationMode, effectiveStoryTone, withoutMature } from '../../data/mature'
+import { confirmAction } from '../../hooks/useConfirm'
 import { useCharacterStore } from '../../hooks/useCharacter'
 import { useToastStore } from '../../hooks/useToast'
 import { generateImage as callGenerateImage, buildImagePrompt, generateBackstory as callGenerateBackstory, generateNarrativeHooks } from '../../utils/api'
@@ -25,11 +28,11 @@ import SeedControl from '../shared/SeedControl'
 import Model3DPanel from './Model3DPanel'
 
 const IMAGE_TYPES = [
-  { id: 'tpose', label: 'T-Pose Lock', icon: RotateCcw, ratio: '3:4', description: 'Front identity lock', lockBadge: true },
-  { id: 'side', label: 'Side View', icon: ArrowLeftRight, ratio: '3:4', description: 'T-pose from the left' },
-  { id: 'back', label: 'Back View', icon: Redo, ratio: '3:4', description: 'T-pose from behind' },
-  { id: 'profile', label: 'Profile (1:1)', icon: User, ratio: '1:1', description: 'Head & shoulders portrait' },
-  { id: 'mannequin', label: 'Mannequin Base', icon: Shirt, ratio: '3:4', description: 'Relaxed underwear pose' },
+  { id: 'tpose', label: 'Front Lock', icon: RotateCcw, ratio: '3:4', description: 'Reference pose, front', lockBadge: true },
+  { id: 'side', label: 'Side View', icon: ArrowLeftRight, ratio: '3:4', description: 'Reference pose, left' },
+  { id: 'back', label: 'Back View', icon: Redo, ratio: '3:4', description: 'Reference pose, behind' },
+  { id: 'profile', label: 'Profile (1:1)', icon: User, ratio: '1:1', description: 'Portrait' },
+  { id: 'mannequin', label: 'Base Pose', icon: Shirt, ratio: '3:4', description: 'Relaxed, for outfits' },
 ]
 
 const GENERATE_ALL_ORDER = ['tpose', 'side', 'back', 'profile', 'mannequin']
@@ -59,7 +62,10 @@ export default function GenerationPanel() {
   const availableImageModels = useCharacterStore(s => s.availableImageModels)
   const generatedImages = useCharacterStore(s => s.generatedImages)
   const setGeneratedImage = useCharacterStore(s => s.setGeneratedImage)
-  const presentationMode = useCharacterStore(s => s.presentationMode)
+  const showMature = useCharacterStore(s => s.showMature)
+  const presentationMode = effectivePresentationMode(useCharacterStore(s => s.presentationMode), showMature)
+  const storyTones = withoutMature(STORY_TONES, MATURE_TONE_VALUES, showMature, 'value')
+  const lenses = withoutMature(NARRATIVE_LENSES, MATURE_LENS_IDS, showMature)
   const setPresentationMode = useCharacterStore(s => s.setPresentationMode)
   const imagePrefs = useCharacterStore(s => s.imagePrefs)
   const patchImagePrefs = useCharacterStore(s => s.patchImagePrefs)
@@ -77,6 +83,7 @@ export default function GenerationPanel() {
   const seed = imagePrefs?.seed ?? 0
   const [generatingTypes, setGeneratingTypes] = useState(new Set())
   const [isGeneratingAll, setIsGeneratingAll] = useState(false)
+  const [batchStep, setBatchStep] = useState(0)
   const [fullscreenImage, setFullscreenImage] = useState(null)
 
   // Story generation state
@@ -125,7 +132,7 @@ export default function GenerationPanel() {
       presentationMode: modeOverride,
       persist = true,
     } = options
-    const mode = modeOverride === 'thirst' ? 'thirst' : (modeOverride === 'canonical' ? 'canonical' : presentationMode)
+    const mode = effectivePresentationMode(modeOverride === 'thirst' ? 'thirst' : (modeOverride === 'canonical' ? 'canonical' : presentationMode), useCharacterStore.getState().showMature)
     const prefs = useCharacterStore.getState().imagePrefs || {}
     const typeConfig = IMAGE_TYPES.find(t => t.id === imageType)
     const canRef = modelSupportsReferenceImages(availableImageModels, selectedImageModel || DEFAULT_IMAGE_MODEL)
@@ -170,15 +177,18 @@ export default function GenerationPanel() {
       return null
     }
     if (!fromBatch && !useCharacterStore.getState().generatedImages?.tpose) {
-      addToast('Use Generate All first so the T-pose lock is created.', 'warning')
+      addToast('Use Generate All first so the front lock is created.', 'warning')
       return null
     }
 
     setGeneratingTypes((prev) => new Set([...prev, 'profile']))
+    const both = useCharacterStore.getState().showMature
     try {
       const results = await Promise.allSettled([
         generateSingleShot('profile', { ...options, presentationMode: 'canonical', persist: false }),
-        generateSingleShot('profile', { ...options, presentationMode: 'thirst', persist: false }),
+        both
+          ? generateSingleShot('profile', { ...options, presentationMode: 'thirst', persist: false })
+          : Promise.resolve(null),
       ])
       const canonical = results[0].status === 'fulfilled' ? results[0].value : null
       const thirst = results[1].status === 'fulfilled' ? results[1].value : null
@@ -190,8 +200,9 @@ export default function GenerationPanel() {
       }
       if (canonical) setGeneratedImage('profileCanonical', canonical)
       if (thirst) setGeneratedImage('profileThirst', thirst)
-      if (canonical || thirst) addToast('Profile (Canonical + Thirst) generated!', 'success')
-      const mode = useCharacterStore.getState().presentationMode
+      if (canonical || thirst) addToast(both ? 'Profile (Canonical + Thirst) generated!' : 'Profile generated!', 'success')
+      if (!both && canonical) setGeneratedImage('profile', canonical)
+      const mode = effectivePresentationMode(useCharacterStore.getState().presentationMode, both)
       return mode === 'thirst' ? thirst : canonical
     } finally {
       setGeneratingTypes((prev) => {
@@ -215,7 +226,7 @@ export default function GenerationPanel() {
       return null
     }
     if (!fromBatch && !useCharacterStore.getState().generatedImages?.tpose) {
-      addToast('Use Generate All first so the T-pose lock is created.', 'warning')
+      addToast('Use Generate All first so the front lock is created.', 'warning')
       return null
     }
 
@@ -245,25 +256,46 @@ export default function GenerationPanel() {
       addToast('Please set your API key in Settings first.', 'warning')
       return
     }
+    const existing = GENERATE_ALL_ORDER.filter((t) => (t === 'profile' ? generatedImages.profileCanonical || generatedImages.profile : generatedImages[t]))
+    if (existing.length) {
+      const ok = await confirmAction({
+        title: 'Replace the current images?',
+        message: `Generate All makes a new front lock and redraws every view. ${existing.length} existing image${existing.length === 1 ? '' : 's'} will be replaced. To change just one, use its own Regenerate button.`,
+        confirmLabel: 'Replace all',
+      })
+      if (ok !== 'confirm') return
+    }
 
     setIsGeneratingAll(true)
+    setBatchStep(1)
     try {
       const lockImage = await handleGenerateImage('tpose', { fromBatch: true })
       const refOpts = { batchFrontLock: lockImage || null, fromBatch: true }
+      let step = 1
       for (const type of GENERATE_ALL_ORDER.slice(1)) {
+        step += 1
+        setBatchStep(step)
         await handleGenerateImage(type, refOpts)
       }
     } finally {
       setIsGeneratingAll(false)
+      setBatchStep(0)
     }
   }
 
+  const pickLens = () => {
+    let id = pickNarrativeLens(effectiveLens(storyLens, showMature))
+    // A random pick may land on a mature lens; fall back to the first neutral one.
+    if (effectiveLens(id, showMature) !== id) id = lenses.find((l) => l.id !== 'random')?.id || 'wanted'
+    return id
+  }
+
   const writeBackstory = async (selectedHook = '') => {
-    const lensId = pickNarrativeLens(storyLens)
+    const lensId = pickLens()
     setLastLensUsed(lensId)
     const result = await callGenerateBackstory(apiKey, character, {
       length: storyLength,
-      tone: storyTone,
+      tone: effectiveStoryTone(storyTone, showMature),
       genre: storyGenre,
       lensId,
       selectedHook,
@@ -284,10 +316,10 @@ export default function GenerationPanel() {
     if (hooksFirst && storyHooks.length === 0) {
       setGeneratingHooks(true)
       try {
-        const lensId = pickNarrativeLens(storyLens)
+        const lensId = pickLens()
         setLastLensUsed(lensId)
         const { hooks } = await generateNarrativeHooks(apiKey, character, {
-          tone: storyTone,
+          tone: effectiveStoryTone(storyTone, showMature),
           genre: storyGenre,
           lensId,
           modelId: selectedTextModel,
@@ -339,18 +371,18 @@ export default function GenerationPanel() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto space-y-8 animate-fade-in">
+    <div className="max-w-6xl mx-auto space-y-6 animate-fade-in">
       {/* Character Sheet Summary */}
       <CharacterSummary character={character} />
 
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] gap-6 items-stretch">
-        <div className="glass-panel p-6 flex flex-col h-full min-h-0">
+        <div className="glass-panel p-5 flex flex-col h-full">
           <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2 shrink-0">
             <Camera size={18} className="text-purple-400" />
             Image Generation Controls
           </h3>
 
-          <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="flex-1">
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div>
                 <label className="section-heading mb-1 block">Art Style</label>
@@ -392,12 +424,12 @@ export default function GenerationPanel() {
                 />
               </div>
             </div>
-            <p className="text-[11px] text-slate-500">
-              {presentationMode === 'thirst'
-                ? 'Thirst profile uses Intimate Attire from the Mature sheet and full body detail. '
-                : 'Canonical profile uses Default Outfit (Identity) and keeps garments closed. '}
-              Switch Canonical / Thirst on the Profile card. Generate Profile creates both. First pass is Generate All (T-pose lock first). Wardrobe uses the mannequin pose. Style, lighting, mood, exclude, and seed save with the character.
-            </p>
+            <ol className="text-xs text-slate-400 space-y-1 list-decimal list-inside">
+              <li><span className="text-slate-300">Generate All</span> first. It draws the front reference pose (a T-pose for humanoids, a square stance for creatures), which locks the look, then every other view to match.</li>
+              <li>Regenerate any single view after that from its card.</li>
+              <li>The base pose is what the Wardrobe dresses; the front, side and back views feed 3D models below.</li>
+            </ol>
+            <p className="text-[11px] text-slate-400 mt-2">Style, lighting, mood, exclude and seed save with the character.</p>
           </div>
 
           <div className="mt-auto pt-4 space-y-3 shrink-0">
@@ -408,8 +440,10 @@ export default function GenerationPanel() {
               disabled={isGeneratingAll || isAnyGenerating}
               className="btn-generate w-full flex items-center justify-center gap-2"
             >
-              {isGeneratingAll || isAnyGenerating ? (
-                <><div className="loader" /> Generating {generatingTypes.size} image{generatingTypes.size !== 1 ? 's' : ''}...</>
+              {isGeneratingAll ? (
+                <><div className="loader" /> Image {Math.max(1, batchStep)} of {GENERATE_ALL_ORDER.length}…</>
+              ) : isAnyGenerating ? (
+                <><div className="loader" /> Generating…</>
               ) : (
                 <><Layers size={18} /> Generate All Images</>
               )}
@@ -427,15 +461,15 @@ export default function GenerationPanel() {
             onGenerate={() => handleGenerateImage(type.id)}
             onDownload={() => handleDownload('profile')}
             onFullscreen={() => setFullscreenImage(generatedImages.profile)}
-            headerExtra={(
+            headerExtra={showMature ? (
               <div className="flex rounded-lg border border-slate-700 overflow-hidden shrink-0">
                 <button
                   type="button"
                   onClick={() => setPresentationMode('canonical')}
-                  className={`px-2 py-1 text-[10px] font-medium transition-colors ${
+                  className={`px-2 py-1 text-[11px] font-medium transition-colors ${
                     presentationMode !== 'thirst'
                       ? 'bg-blue-600/30 text-blue-200'
-                      : 'bg-slate-900 text-slate-500 hover:text-slate-300'
+                      : 'bg-slate-900 text-slate-400 hover:text-slate-300'
                   }`}
                 >
                   Canonical
@@ -443,16 +477,16 @@ export default function GenerationPanel() {
                 <button
                   type="button"
                   onClick={() => setPresentationMode('thirst')}
-                  className={`px-2 py-1 text-[10px] font-medium transition-colors ${
+                  className={`px-2 py-1 text-[11px] font-medium transition-colors ${
                     presentationMode === 'thirst'
                       ? 'bg-amber-600/30 text-amber-200'
-                      : 'bg-slate-900 text-slate-500 hover:text-slate-300'
+                      : 'bg-slate-900 text-slate-400 hover:text-slate-300'
                   }`}
                 >
                   Thirst
                 </button>
               </div>
-            )}
+            ) : null}
           />
         ))}
       </div>
@@ -494,8 +528,8 @@ export default function GenerationPanel() {
           </div>
           <div>
             <label className="section-heading mb-1 block">Tone</label>
-            <select value={storyTone} onChange={e => setStoryTone(e.target.value)} className="input-field w-full text-xs">
-              {STORY_TONES.map((s, i) => <option key={i} value={s.value}>{s.label}</option>)}
+            <select value={effectiveStoryTone(storyTone, showMature)} onChange={e => setStoryTone(e.target.value)} className="input-field w-full text-xs">
+              {storyTones.map((s, i) => <option key={i} value={s.value}>{s.label}</option>)}
             </select>
           </div>
           <div>
@@ -520,8 +554,8 @@ export default function GenerationPanel() {
           </div>
           <div>
             <label className="section-heading mb-1 block">Lens</label>
-            <select value={storyLens} onChange={e => setStoryLens(e.target.value)} className="input-field w-full text-xs">
-              {NARRATIVE_LENSES.map((lens) => (
+            <select value={effectiveLens(storyLens, showMature)} onChange={e => setStoryLens(e.target.value)} className="input-field w-full text-xs">
+              {lenses.map((lens) => (
                 <option key={lens.id} value={lens.id}>{lens.label}</option>
               ))}
             </select>
@@ -541,7 +575,7 @@ export default function GenerationPanel() {
         </label>
 
         {lastLensUsed && (
-          <p className="text-[11px] text-slate-500 mb-3">
+          <p className="text-[11px] text-slate-400 mb-3">
             Last lens: {NARRATIVE_LENSES.find((l) => l.id === lastLensUsed)?.label || lastLensUsed}
           </p>
         )}
@@ -587,7 +621,7 @@ export default function GenerationPanel() {
         />
 
         <label className="section-heading mb-1 block">Chat canon</label>
-        <p className="text-[11px] text-slate-500 mb-1">Three sentences in their voice. Used by the Chat tab.</p>
+        <p className="text-[11px] text-slate-400 mb-1">Three sentences in their voice. Used by the Chat tab.</p>
         <textarea
           value={chatCanon}
           onChange={(e) => setChatCanon(e.target.value)}
@@ -596,54 +630,59 @@ export default function GenerationPanel() {
         />
       </div>
 
-      {/* Fullscreen Modal */}
-      {fullscreenImage && (
-        <div
-          className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4 cursor-zoom-out"
-          onClick={() => setFullscreenImage(null)}
-        >
-          <img
-            src={base64ToDataUrl(fullscreenImage)}
-            className="max-w-full max-h-full object-contain rounded-lg shadow-2xl border border-slate-700"
-          />
-          <button className="absolute top-6 right-6 text-white/50 hover:text-white">
-            <X size={24} />
-          </button>
-          <p className="absolute bottom-8 text-slate-500 text-sm">Click anywhere to close</p>
-        </div>
-      )}
+      <ImageLightbox
+        src={fullscreenImage ? base64ToDataUrl(fullscreenImage) : null}
+        alt={`${character.name || 'Character'} image`}
+        onClose={() => setFullscreenImage(null)}
+      />
     </div>
   )
 }
 
+function summaryLabel(key) {
+  return key.replace(/_/g, ' ').replace(/^ocean /, 'Personality: ').replace(/\b\w/g, (c) => c.toUpperCase())
+}
+
 function CharacterSummary({ character }) {
+  const [open, setOpen] = useState(false)
   const filledFields = Object.entries(character).filter(([_, v]) => v !== '' && v !== null && v !== undefined)
 
   if (filledFields.length === 0) {
     return (
-      <div className="glass-panel p-6 border-l-4 border-blue-500">
-        <p className="text-slate-400 italic text-center py-4">
-          No traits configured yet. Fill out the character sheets or use Randomize All to get started.
+      <div className="glass-panel p-5 border-l-4 border-blue-500">
+        <p className="text-slate-400 text-center py-2">
+          No traits yet. Fill in the character sheet tabs on the left, or press Randomize to roll a full character.
         </p>
       </div>
     )
   }
 
+  const headline = [character.name, character.species, character.occupation].filter(Boolean).join(' · ')
   return (
-    <div className="glass-panel p-6 border-l-4 border-blue-500">
-      <h3 className="text-lg font-bold text-white mb-4">Character Sheet Summary</h3>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-1.5 text-sm">
-        {filledFields.map(([key, value]) => (
-          <div key={key} className="flex justify-between border-b border-slate-700/50 pb-1 hover:bg-slate-800/30 px-2 rounded">
-            <span className="text-slate-500 capitalize text-xs pt-0.5">
-              {key.replace(/_/g, ' ').replace('ocean ', 'OCEAN: ')}
-            </span>
-            <span className="text-white font-medium text-right text-xs">
-              {typeof value === 'number' && key.includes('ocean') ? `${value}%` : value}
-            </span>
-          </div>
-        ))}
-      </div>
+    <div className="glass-panel border-l-4 border-blue-500">
+      <button
+        type="button"
+        onClick={() => setOpen((x) => !x)}
+        aria-expanded={open}
+        className="w-full flex items-center gap-3 px-5 py-3 text-left"
+      >
+        <span className="text-base font-bold text-white">Character sheet</span>
+        <span className="text-xs text-slate-400 truncate flex-1">{headline || `${filledFields.length} fields filled`}</span>
+        <span className="text-xs text-slate-400 shrink-0">{open ? 'Hide' : `Show ${filledFields.length} fields`}</span>
+        <ChevronDown size={16} className={`text-slate-400 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+      {open && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-1.5 text-sm px-5 pb-5">
+          {filledFields.map(([key, value]) => (
+            <div key={key} className="flex justify-between gap-3 border-b border-slate-700/50 pb-1 px-2">
+              <span className="text-slate-400 text-xs pt-0.5">{summaryLabel(key)}</span>
+              <span className="text-white font-medium text-right text-xs">
+                {typeof value === 'number' && key.includes('ocean') ? `${value}%` : String(value)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -659,12 +698,12 @@ function ImageCard({ type, image, isGenerating, onGenerate, onDownload, onFullsc
             <type.icon size={16} className="text-purple-400 shrink-0" />
             <span className="text-sm font-bold text-white truncate">{type.label}</span>
             {lockBadge && (
-              <span className="text-[10px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-blue-900/40 text-blue-300 border border-blue-800/60 shrink-0">
+              <span className="text-[11px] uppercase tracking-wide px-2 py-0.5 rounded-full bg-blue-900/40 text-blue-300 border border-blue-800/60 shrink-0">
                 Identity lock
               </span>
             )}
           </div>
-          <span className="text-[10px] text-slate-500 uppercase shrink-0 ml-auto text-right">{type.description}</span>
+          <span className="text-[11px] text-slate-400 shrink-0 ml-auto text-right">{type.description}</span>
         </div>
         {headerExtra}
       </div>
@@ -677,26 +716,32 @@ function ImageCard({ type, image, isGenerating, onGenerate, onDownload, onFullsc
           <>
             <img
               src={base64ToDataUrl(image)}
-              alt=""
+              alt={type.label}
               className="absolute inset-0 w-full h-full object-contain"
             />
-            <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-4">
+            <div className="absolute top-2 right-2 opacity-70 group-hover:opacity-100 group-focus-within:opacity-100 transition-opacity flex items-center gap-2">
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onFullscreen() }}
                 className="p-2 bg-black/60 rounded-lg text-white hover:bg-black/80"
+                aria-label={`View ${type.label} full size`}
+                title="View full size"
               >
                 <Maximize2 size={18} />
               </button>
               <button
+                type="button"
                 onClick={(e) => { e.stopPropagation(); onDownload() }}
                 className="p-2 bg-black/60 rounded-lg text-white hover:bg-black/80"
+                aria-label={`Download ${type.label}`}
+                title="Download"
               >
                 <Download size={18} />
               </button>
             </div>
           </>
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-700">
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-slate-400">
             <type.icon size={40} className="mb-2" />
             <p className="text-xs">Not generated yet</p>
           </div>
@@ -716,7 +761,7 @@ function ImageCard({ type, image, isGenerating, onGenerate, onDownload, onFullsc
         <button
           onClick={onGenerate}
           disabled={isGenerating || generateBlocked}
-          title={generateBlocked ? 'Use Generate All first so the T-pose lock is created.' : undefined}
+          title={generateBlocked ? 'Use Generate All first so the front lock is created.' : undefined}
           className="w-full py-2 bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:hover:bg-purple-600/20 border border-purple-900/30"
         >
           {isGenerating ? 'Generating...' : generateBlocked ? 'Generate All first' : image ? 'Regenerate' : 'Generate'}

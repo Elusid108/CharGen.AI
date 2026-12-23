@@ -6,7 +6,7 @@ const SPEEDS = [0.25, 0.5, 1, 1.5, 2]
 export default function AnimationBar({ clips, playback, onPlay, onPause, onStop, onSeek, onSpeed, onLoop }) {
   if (!clips?.length) {
     return (
-      <div className="px-3 py-1.5 border-t border-slate-800 bg-slate-900/80 text-[11px] text-slate-500">
+      <div className="px-3 py-1.5 border-t border-slate-800 bg-slate-900/80 text-[11px] text-slate-400">
         No animation clips in this file. Rig the mesh, then Animate to add preset clips.
       </div>
     )
