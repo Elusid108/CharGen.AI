@@ -23,6 +23,7 @@ import {
 } from './tripoEndpoints'
 import { estimateJobCredits } from './tripoCredits'
 import { MESH_PROFILES, PROFILE_IDS, printScaleFactor } from './meshProfiles'
+import { BASE_SIZES_MM, BASE_THICKNESS_MM, CUSTOM_SCALE, MAX_PRINT_MM, MIN_PRINT_MM, SCALE_PRESETS, baseLabel, figureHeightMm, printDefaultsFor, scalePresetFor } from './printSpec'
 
 export const JOB_KIND_LABELS = {
   mesh: 'Generate 3D mesh',
@@ -33,11 +34,13 @@ export const JOB_KIND_LABELS = {
   decimate: 'Build LOD',
   segment: 'Segment parts',
   complete: 'Complete parts',
-  print: 'Make print version',
+  print: 'Make print files',
 }
 
 const TEXTURED_FORMATS = ['GLTF', 'FBX', 'USDZ', 'OBJ']
 const PRINT_FORMATS = ['STL', '3MF', 'OBJ']
+// STL and 3MF come from "Make print files" (exact mm, base, free 3MF), so Convert does not offer them.
+const PRINT_ONLY_FORMATS = ['STL', '3MF']
 const ANIMATABLE_FORMATS = ['FBX', 'GLTF', 'USDZ']
 
 function opt(id, label, hint) {
@@ -86,7 +89,7 @@ export const JOB_OPTION_SCHEMAS = {
   },
   convert: {
     fields: [
-      { id: 'format', type: 'select', label: 'Format', options: CONVERT_FORMAT_IDS.map((id) => opt(id, CONVERT_FORMATS[id].label)) },
+      { id: 'format', type: 'select', label: 'Format', hint: 'For STL / 3MF miniatures use Make print files: exact size in mm and an optional base.', options: CONVERT_FORMAT_IDS.filter((id) => !PRINT_ONLY_FORMATS.includes(id)).map((id) => opt(id, CONVERT_FORMATS[id].label)) },
       { id: 'withAnimation', type: 'toggle', label: 'Include rig + animations', hint: 'Converts the rigged task instead of the raw mesh.', visibleWhen: (v, ctx) => !!ctx?.hasRig && ANIMATABLE_FORMATS.includes(v.format) },
       { id: 'animateInPlace', advanced: true, type: 'toggle', label: 'Animate in place', visibleWhen: (v, ctx) => !!ctx?.hasRig && v.withAnimation && ANIMATABLE_FORMATS.includes(v.format) },
       { id: 'fbxPreset', advanced: true, type: 'select', label: 'FBX preset', options: [opt('none', 'Generic'), opt('mixamo', 'Mixamo (Unity / Unreal)')], visibleWhen: (v) => v.format === 'FBX' },
@@ -116,9 +119,24 @@ export const JOB_OPTION_SCHEMAS = {
   },
   print: {
     fields: [
-      { id: 'heightMm', type: 'number', label: 'Print height (mm)', min: 10, max: 1000 },
-      { id: 'formats', type: 'multiselect', label: 'Files', max: 2, options: () => [opt('STL', 'STL'), opt('3MF', '3MF')] },
-      { id: 'note', type: 'note', text: 'Flattened base and pivot at centre-bottom are always on for print versions.' },
+      {
+        id: 'scale',
+        type: 'radio',
+        inline: true,
+        label: 'Table scale',
+        options: () => [...SCALE_PRESETS.map((p) => opt(p.id, p.label, `${p.hint} A human-sized figure stands ${p.mm} mm.`)), opt(CUSTOM_SCALE, 'Custom', 'Type the figure height yourself.')],
+      },
+      {
+        id: 'heightMm',
+        type: 'number',
+        label: 'Figure height (mm)',
+        min: MIN_PRINT_MM,
+        max: MAX_PRINT_MM,
+        hint: (v) => (v.sizeId && v.sizeId !== 'Medium' && v.scale !== CUSTOM_SCALE ? `${v.sizeId} size: ${v.sizeScale}x the table scale. Height of the figure itself, not counting the base.` : 'Height of the figure itself, not counting the base.'),
+      },
+      { id: 'baseMm', type: 'select', label: 'Base', hint: `Round, ${BASE_THICKNESS_MM} mm thick, fused under the feet. Defaults to the size category.`, options: () => BASE_SIZES_MM.map((mm) => opt(String(mm), baseLabel(mm))) },
+      { id: 'formats', type: 'multiselect', label: 'Files', max: 2, options: () => [opt('STL', 'STL'), opt('3MF', '3MF (built in the app, no extra credits)')] },
+      { id: 'note', type: 'note', text: 'Tripo converts the mesh to STL once. The app then stands it upright, scales it to the exact height, adds the base, and checks for holes. Resizing later is free.' },
     ],
   },
 }
@@ -142,7 +160,7 @@ export const JOB_COPY = {
   decimate: () => ({ title: 'Build a LOD?', description: 'Decimates the mesh to a face budget. Keeps textures. Stored as an extra LOD file on this asset.', confirmLabel: 'Build LOD' }),
   segment: () => ({ title: 'Segment this mesh?', description: 'Splits the mesh into semantic parts.', confirmLabel: 'Segment' }),
   complete: () => ({ title: 'Complete hidden parts?', description: 'Fills in occluded / missing geometry per part.', confirmLabel: 'Complete' }),
-  print: () => ({ title: 'Make a print version?', description: 'Converts to STL and 3MF with a flattened base, pivot at centre-bottom and scaled to the height you choose.', confirmLabel: 'Make print files' }),
+  print: () => ({ title: 'Make print files?', description: 'A tabletop miniature in STL and 3MF, scaled to the exact height in millimetres.', confirmLabel: 'Make print files' }),
 }
 
 function profileDefaults(profile) {
@@ -197,8 +215,18 @@ export function defaultJobValues(kind, ctx = {}, preset = {}) {
       return { ...preset }
     case 'complete':
       return { partNames: '', ...preset }
-    case 'print':
-      return { heightMm: ctx.record?.printSpec?.heightMm || 100, formats: ['STL', '3MF'], ...preset }
+    case 'print': {
+      const d = ctx.printDefaults || printDefaultsFor({}, ctx.record?.printSpec)
+      return {
+        scale: scalePresetFor(d.scaleMm) && figureHeightMm(d.scaleMm, d.sizeScale) === d.heightMm ? String(d.scaleMm) : CUSTOM_SCALE,
+        heightMm: d.heightMm,
+        baseMm: String(d.baseMm),
+        sizeScale: d.sizeScale,
+        sizeId: d.sizeId,
+        formats: ['STL', '3MF'],
+        ...preset,
+      }
+    }
     default:
       return { ...preset }
   }
@@ -215,6 +243,10 @@ export function applyJobValue(kind, values, fieldId, value) {
       if (info?.family === 'p2') next.quad = true
     }
   }
+  if (kind === 'print') {
+    if (fieldId === 'scale' && value !== CUSTOM_SCALE) next.heightMm = figureHeightMm(Number(value), values.sizeScale)
+    if (fieldId === 'heightMm' && values.scale !== CUSTOM_SCALE && Number(value) !== figureHeightMm(Number(values.scale), values.sizeScale)) next.scale = CUSTOM_SCALE
+  }
   if (kind === 'convert' && fieldId === 'format') {
     const print = PRINT_FORMATS.includes(value)
     if (print) {
@@ -228,7 +260,9 @@ export function applyJobValue(kind, values, fieldId, value) {
 export function visibleFields(kind, values, ctx = {}) {
   const schema = JOB_OPTION_SCHEMAS[kind]
   if (!schema) return []
-  return schema.fields.filter((f) => !f.visibleWhen || f.visibleWhen(values, ctx))
+  return schema.fields
+    .filter((f) => !f.visibleWhen || f.visibleWhen(values, ctx))
+    .map((f) => (typeof f.hint === 'function' ? { ...f, hint: f.hint(values, ctx) } : f))
 }
 
 /** Split visible fields into the always-shown set and the collapsible "Advanced" set. */
@@ -306,13 +340,9 @@ export function jobEstimate(kind, values, ctx = {}) {
       return { ...estimateJobCredits('convert', { payload }), notes }
     }
     case 'print': {
-      const formats = values.formats?.length ? values.formats : ['STL', '3MF']
-      let credits = 0
-      for (const format of formats) {
-        const payload = buildConvertPayload({ taskId: 'estimate', format, flattenBottom: true, pivotToCenterBottom: true })
-        credits += estimateJobCredits('convert', { payload }).credits
-      }
-      if (!printScaleFactor(ctx.stats || ctx.record?.stats, values.heightMm)) notes.push('Open the mesh in the viewport first so the print height can be applied.')
+      // One STL convert; the 3MF is built locally from it.
+      const payload = buildConvertPayload({ taskId: 'estimate', format: 'STL', flattenBottom: true, pivotToCenterBottom: true })
+      const credits = estimateJobCredits('convert', { payload }).credits
       return { credits, approx: false, notes }
     }
     default:
@@ -358,7 +388,12 @@ export function jobCallArgs(kind, values, ctx = {}) {
     case 'complete':
       return { partNames: splitNames(values.partNames) }
     case 'print':
-      return { heightMm: numOrUndef(values.heightMm) || 100, formats: values.formats?.length ? values.formats : ['STL', '3MF'] }
+      return {
+        heightMm: numOrUndef(values.heightMm) || 32,
+        baseMm: BASE_SIZES_MM.includes(Number(values.baseMm)) ? Number(values.baseMm) : 0,
+        scaleMm: values.scale && values.scale !== CUSTOM_SCALE ? Number(values.scale) : null,
+        formats: values.formats?.length ? values.formats : ['STL', '3MF'],
+      }
     default:
       return { ...values }
   }
@@ -370,6 +405,10 @@ export function jobValuesError(kind, values, ctx = {}) {
   if (kind === 'retarget' && !(values.presets || []).length) return 'Pick at least one clip.'
   if (kind === 'retarget' && (values.presets || []).length > MAX_PRESETS_PER_RETARGET) return `At most ${MAX_PRESETS_PER_RETARGET} clips per job.`
   if (kind === 'print' && !(values.formats || []).length) return 'Pick at least one file type.'
+  if (kind === 'print') {
+    const h = Number(values.heightMm)
+    if (!Number.isFinite(h) || h < MIN_PRINT_MM || h > MAX_PRINT_MM) return `Figure height must be ${MIN_PRINT_MM}–${MAX_PRINT_MM} mm.`
+  }
   return null
 }
 

@@ -395,6 +395,7 @@ export default function WardrobePanel() {
                     canGenerate={!!outfit.image}
                     generateHint={outfit.image ? '' : 'Generate the 2D look first.'}
                     onGenerate={(profile) => openJob('mesh', { slot: 'outfit', outfitId: outfit.id }, { profile })}
+                    onMakePrint={() => openJob('print', { slot: 'outfit', outfitId: outfit.id })}
                   />
                 )}
               />

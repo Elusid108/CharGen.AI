@@ -17,7 +17,10 @@ export default function StatsPanel({ record, stats, viewKey }) {
   if (!record) return null
   const entry = viewKey ? record.files?.[viewKey] : null
   const b = stats?.bounds
-  const dims = b ? `${formatLength(b[0])} × ${formatLength(b[1])} × ${formatLength(b[2])}` : '—'
+  // Finished print files are millimetres; everything Tripo serves is metres.
+  const mm = /^convert\.(STL|3MF)\./i.test(String(viewKey || ''))
+  const dims = b ? (mm ? `${b.map((n) => Math.round(n * 10) / 10).join(' × ')} mm` : `${formatLength(b[0])} × ${formatLength(b[1])} × ${formatLength(b[2])}`) : '—'
+  const measured = record.printSpec?.measured
   return (
     <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-x-4 gap-y-2 px-3 py-2 border-t border-slate-800 bg-slate-900/80" data-testid="stats-panel">
       <Stat label="Triangles" value={stats ? formatNumber(stats.triangles) : '—'} />
@@ -28,6 +31,11 @@ export default function StatsPanel({ record, stats, viewKey }) {
       <Stat label="Model" value={TRIPO_MODELS[record.modelVersion]?.label?.split(' — ')[0] || record.modelVersion || '—'} mono={false} />
       <Stat label="Profile" value={MESH_PROFILES[record.profile]?.label || record.profile} mono={false} />
       <Stat label="Credits" value={formatCredits(assetCreditsSpent(record))} />
+      {measured ? (
+        <div className="col-span-2 sm:col-span-4 lg:col-span-8" data-testid="stats-print">
+          <Stat label="Print size" value={`${measured.heightMm} mm figure · ${measured.widthMm} × ${measured.depthMm} × ${measured.totalHeightMm} mm overall${measured.baseMm ? ` · ${measured.baseMm} mm base` : ''}${measured.warnings?.length ? ` · ${measured.warnings.length} note${measured.warnings.length > 1 ? 's' : ''} in the print panel` : ' · no printability problems found'}`} />
+        </div>
+      ) : null}
     </div>
   )
 }

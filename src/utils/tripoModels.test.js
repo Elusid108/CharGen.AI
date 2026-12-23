@@ -55,7 +55,7 @@ describe('normalizeModelRecord', () => {
     expect(r.animations[0]).toMatchObject({ preset: 'preset:idle', fileKey: 'anim.idle.glb', taskId: 'rig-task' })
     expect(hasUnstoredFiles(r)).toBe(true)
     expect(r.transform).toEqual({ position: [0, 0, 0], rotation: [0, 0, 0], scale: 1 })
-    expect(r.printSpec.heightMm).toBe(100)
+    expect(r.printSpec.heightMm).toBe(32)
     expect(r.creditsConsumed).toBe(95)
     expect(r).not.toHaveProperty('rigTaskId')
     expect(normalizeModelRecord(r)).toEqual(r)
@@ -128,3 +128,18 @@ describe('generatedModels helpers', () => {
     expect(assetFileName('Pip', emptyModelRecord({ id: 'xyz987' }), '', 'rig.glb')).toBe('Pip_lock_xyz987_rig.glb')
   })
 })
+
+describe('libraryModelStatus', () => {
+  it('reports print-ready, 3D, or nothing', async () => {
+    const { libraryModelStatus, emptyGeneratedModels, emptyModelRecord } = await import('./tripoModels')
+    expect(libraryModelStatus(undefined)).toBeNull()
+    expect(libraryModelStatus('garbage')).toBeNull()
+    const base = emptyGeneratedModels()
+    expect(libraryModelStatus(base)).toBeNull()
+    const mesh = { ...emptyModelRecord({ slot: 'lock' }), id: 'a1', status: 'success', taskId: 't1', files: { 'mesh.glb': { key: 'mesh.glb', stored: true } } }
+    expect(libraryModelStatus({ ...base, lock: { current: mesh, archive: [] } })).toBe('3d')
+    const printed = { ...mesh, files: { ...mesh.files, 'convert.STL.stl': { key: 'convert.STL.stl', stored: true } } }
+    expect(libraryModelStatus({ ...base, mannequin: { current: printed, archive: [] } })).toBe('print')
+  })
+})
+

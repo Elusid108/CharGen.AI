@@ -275,6 +275,8 @@ export async function createViewport(host, cb = {}) {
       }
       clearModel()
       model = loaded.object
+      // Finished print files are Z-up millimetres for slicers; stand them up in the Y-up viewer.
+      if (/^convert\.(STL|3MF)\./i.test(String(fileKeyOrName))) model.rotation.x = -Math.PI / 2
       root.add(model)
       if (transform) api.setTransform(transform)
       else api.resetTransform()

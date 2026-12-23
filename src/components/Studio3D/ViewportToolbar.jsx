@@ -38,9 +38,9 @@ export default function ViewportToolbar({ files, viewKey, onViewKey, settings, o
         ))}
       </div>
       <div className="flex items-center gap-1">
-        <Tool title="Move (G)" active={settings.gizmoMode === 'translate'} onClick={() => gizmo('translate')}><Move3d size={15} /></Tool>
-        <Tool title="Rotate (R)" active={settings.gizmoMode === 'rotate'} onClick={() => gizmo('rotate')}><Rotate3d size={15} /></Tool>
-        <Tool title="Scale (S)" active={settings.gizmoMode === 'scale'} onClick={() => gizmo('scale')}><Scaling size={15} /></Tool>
+        <Tool title="Move (G), viewer only: not baked into exports" active={settings.gizmoMode === 'translate'} onClick={() => gizmo('translate')}><Move3d size={15} /></Tool>
+        <Tool title="Rotate (R), viewer only: not baked into exports" active={settings.gizmoMode === 'rotate'} onClick={() => gizmo('rotate')}><Rotate3d size={15} /></Tool>
+        <Tool title="Scale (S), viewer only: not baked into exports" active={settings.gizmoMode === 'scale'} onClick={() => gizmo('scale')}><Scaling size={15} /></Tool>
         <Tool title="Snap" active={settings.snap} onClick={() => set({ snap: !settings.snap })}><Magnet size={15} /></Tool>
         <Tool title="Reset transform" onClick={onResetTransform}><RotateCcw size={15} /></Tool>
         <span className="w-px h-5 bg-slate-700 mx-1" />

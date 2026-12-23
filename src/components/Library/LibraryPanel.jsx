@@ -14,7 +14,7 @@ import { migrateSavedCharacter } from '../../hooks/useCharacter'
 import { resolveLibraryThumbnail } from '../../utils/imageGeneration'
 import JSZip from 'jszip'
 import { libraryBlobPath } from '../../utils/assetExport'
-import { safeFileStem } from '../../utils/tripoModels'
+import { safeFileStem, libraryModelStatus } from '../../utils/tripoModels'
 
 export default function LibraryPanel() {
   const loadCharacter = useCharacterStore(s => s.loadCharacter)
@@ -25,6 +25,7 @@ export default function LibraryPanel() {
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState('newest')
   const [filterSpecies, setFilterSpecies] = useState('ALL')
+  const [filter3d, setFilter3d] = useState('ALL')
   const [viewMode, setViewMode] = useState('grid')
   const [selectionMode, setSelectionMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState(new Set())
@@ -67,6 +68,12 @@ export default function LibraryPanel() {
     }
 
     // Filter by species
+    if (filter3d !== 'ALL') {
+      result = result.filter((c) => {
+        const status = libraryModelStatus(c.generatedModels)
+        return filter3d === 'print' ? status === 'print' : !!status
+      })
+    }
     if (filterSpecies !== 'ALL') {
       result = result.filter(c => c.attributes?.species === filterSpecies)
     }
@@ -80,7 +87,7 @@ export default function LibraryPanel() {
     })
 
     return result
-  }, [characters, searchQuery, sortBy, filterSpecies])
+  }, [characters, searchQuery, sortBy, filterSpecies, filter3d])
 
   const handleLoad = (char) => {
     if (selectionMode) {
@@ -279,6 +286,16 @@ export default function LibraryPanel() {
           <option value="ALL">All Species</option>
           {speciesList.map(s => <option key={s} value={s}>{s}</option>)}
         </select>
+        <select
+          value={filter3d}
+          onChange={(e) => setFilter3d(e.target.value)}
+          className="input-field text-xs"
+          aria-label="Filter by 3D model"
+        >
+          <option value="ALL">Any 3D state</option>
+          <option value="3d">Has a 3D model</option>
+          <option value="print">Print-ready</option>
+        </select>
 
         {/* View toggle */}
         <div className="flex bg-slate-800 rounded-lg border border-slate-700">
@@ -381,6 +398,13 @@ export default function LibraryPanel() {
   )
 }
 
+function ModelBadge({ status }) {
+  if (!status) return null
+  return status === 'print'
+    ? <span className="shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-900/50 text-amber-200">Print-ready</span>
+    : <span className="shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded bg-cyan-900/50 text-cyan-200">3D</span>
+}
+
 function CharacterCard({ char, selectionMode, isSelected, onSelect, onDelete, onFullscreen }) {
   const thumb = resolveLibraryThumbnail(char.generatedImages)
   const attrs = char.attributes || {}
@@ -405,7 +429,7 @@ function CharacterCard({ char, selectionMode, isSelected, onSelect, onDelete, on
           </div>
         )}
         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-slate-900 to-transparent p-4">
-          <h3 className="text-white font-bold truncate">{char.name || 'Unnamed'}</h3>
+          <h3 className="text-white font-bold truncate flex items-center gap-1.5">{char.name || 'Unnamed'}<ModelBadge status={libraryModelStatus(char.generatedModels)} /></h3>
           <p className="text-slate-400 text-xs">
             {attrs.archetype || 'Unknown'} {attrs.species ? `\u2022 ${attrs.species}` : ''}
           </p>
@@ -491,7 +515,7 @@ function CharacterListItem({ char, selectionMode, isSelected, onSelect, onDelete
       </div>
 
       <div className="flex-1 min-w-0">
-        <p className="text-sm text-white font-medium truncate">{char.name || 'Unnamed'}</p>
+        <p className="text-sm text-white font-medium truncate flex items-center gap-1.5">{char.name || 'Unnamed'}<ModelBadge status={libraryModelStatus(char.generatedModels)} /></p>
         <p className="text-xs text-slate-400">{attrs.archetype || 'Unknown'} {attrs.species ? `\u2022 ${attrs.species}` : ''}</p>
       </div>
 

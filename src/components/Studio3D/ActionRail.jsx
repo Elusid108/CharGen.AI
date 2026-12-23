@@ -1,9 +1,10 @@
 import React from 'react'
-import { Bone, Clapperboard, Palette, Layers, Scissors, Puzzle, FileOutput, Printer, Package, Download, XCircle, Loader2, Globe, RefreshCw } from 'lucide-react'
+import { Bone, Clapperboard, Palette, Layers, Scissors, Puzzle, FileOutput, Package, Download, XCircle, Loader2, Globe, RefreshCw } from 'lucide-react'
 import { formatCredits } from '../../utils/tripoCredits'
 import { JOB_KIND_LABELS } from '../../utils/tripoJobSchemas'
 import { fileKeyLabel } from '../../utils/studioFiles'
 import HistoryList from './HistoryList'
+import PrintSection from './PrintSection'
 
 const TRANSPORT_COPY = {
   'custom-proxy': { label: 'Via your proxy', tone: 'text-emerald-400' },
@@ -53,6 +54,8 @@ export default function ActionRail({
   onRestore,
   onDelete,
   onRefreshBalance,
+  printDefaults,
+  onResizePrint,
 }) {
   const ready = record?.status === 'success' && !!record?.taskId
   const hasRig = !!record?.rig?.taskId
@@ -106,10 +109,13 @@ export default function ActionRail({
             <Action icon={Puzzle} label="Complete parts…" hint="Fill occluded geometry" onClick={() => onJob('complete')} disabled={!ready || busy} />
           </section>
 
+          {printDefaults ? (
+            <PrintSection record={record} defaults={printDefaults} ready={ready} busy={busy} onMake={() => onJob('print')} onResize={onResizePrint} />
+          ) : null}
+
           <section className="space-y-1.5">
             <p className="text-[11px] uppercase tracking-widest text-slate-400 font-bold">Export</p>
-            <Action icon={FileOutput} label="Convert…" hint="FBX · glTF · USDZ · OBJ · STL · 3MF" onClick={() => onJob('convert')} disabled={!ready || busy} testId="action-convert" />
-            <Action icon={Printer} label="Make print version…" hint="STL + 3MF, flat base, scaled to mm" onClick={() => onJob('print')} disabled={!ready || busy} testId="action-print" />
+            <Action icon={FileOutput} label="Convert…" hint="FBX · glTF · USDZ · OBJ" onClick={() => onJob('convert')} disabled={!ready || busy} testId="action-convert" />
             {onExport ? <Action icon={Package} label="Export bundle…" hint="ZIP laid out for Unity / Unreal / glTF / USDZ / print" onClick={onExport} disabled={!ready} tone="primary" testId="action-export" /> : null}
             <Action icon={Download} label={viewKey ? `Download ${fileKeyLabel(viewKey)}` : 'Download file'} hint={viewKey || ''} onClick={() => onDownload(viewKey)} disabled={!viewKey} testId="action-download" />
           </section>

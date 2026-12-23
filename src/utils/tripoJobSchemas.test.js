@@ -1,3 +1,4 @@
+import { printDefaultsFor } from './printSpec'
 import { describe, it, expect } from 'vitest'
 import {
   JOB_OPTION_SCHEMAS,
@@ -95,11 +96,33 @@ describe('tripoJobSchemas', () => {
     expect(jobEstimate('convert', { ...v, heightMm: 180 }, { hasRig: false }).notes.length).toBe(1)
   })
 
-  it('prices a print version as two flagged converts', () => {
-    const est = jobEstimate('print', defaultJobValues('print', { record: { printSpec: { heightMm: 120 } } }), { stats: { bounds: [1, 1, 1] } })
-    expect(est.credits).toBe(30)
+  it('prices print files as one flagged STL convert, with the 3MF built locally', () => {
+    const est = jobEstimate('print', defaultJobValues('print', { record: { printSpec: { heightMm: 120 } } }), {})
+    expect(est.credits).toBe(15)
     expect(est.notes).toEqual([])
     expect(jobCallArgs('print', { heightMm: '150', formats: ['STL'] }).heightMm).toBe(150)
+  })
+
+  it('print defaults to 32 mm heroic and scales by size category', () => {
+    const human = defaultJobValues('print', { printDefaults: printDefaultsFor({ species: 'Human' }) })
+    expect(human).toMatchObject({ scale: '32', heightMm: 32, baseMm: '25' })
+    const ogre = defaultJobValues('print', { printDefaults: printDefaultsFor({ size_category: 'Large' }) })
+    expect(ogre).toMatchObject({ scale: '32', heightMm: 51, baseMm: '50' })
+    const at28 = applyJobValue('print', ogre, 'scale', '28')
+    expect(at28.heightMm).toBe(45)
+    const typed = applyJobValue('print', at28, 'heightMm', 60)
+    expect(typed.scale).toBe('custom')
+    expect(jobCallArgs('print', typed)).toEqual({ heightMm: 60, baseMm: 50, scaleMm: null, formats: ['STL', '3MF'] })
+    expect(jobCallArgs('print', at28).scaleMm).toBe(28)
+    expect(jobValuesError('print', { ...typed, heightMm: 2 })).toMatch(/mm/)
+    expect(visibleFields('print', ogre, {}).find((f) => f.id === 'heightMm').hint).toMatch(/Large size/)
+  })
+
+  it('convert no longer offers STL / 3MF', () => {
+    const ids = fieldOptions(JOB_OPTION_SCHEMAS.convert.fields[0], {}).map((o) => o.id)
+    expect(ids).not.toContain('STL')
+    expect(ids).not.toContain('3MF')
+    expect(ids).toContain('OBJ')
   })
 
   it('maps mesh values to start-job args', () => {

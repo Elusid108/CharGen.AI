@@ -4,6 +4,7 @@
  * background (the runner owns progress, persistence and failure toasts).
  */
 
+import { printDefaultsFor } from '../utils/printSpec'
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import { useCharacterStore } from './useCharacter'
 import { useToastStore } from './useToast'
@@ -106,6 +107,8 @@ export function useTripoJobs({ stats = null } = {}) {
       suggestedRigType: planRig && planRig !== 'biped' ? planRig : null,
       stats: stats && stats.forFileKey ? stats : record?.stats || stats || null,
       profile: record?.profile || 'animation',
+      // Concept meshes are not the sheet's body either, so they print at Medium size.
+      printDefaults: printDefaultsFor(slot === 'concept' ? {} : useCharacterStore.getState().character, record?.printSpec),
     }
     setDialog({ kind, target: { slot, outfitId, assetId: record?.id || null }, ctx, values: defaultJobValues(kind, ctx, preset) })
   }, [requireKey, addToast, stats])

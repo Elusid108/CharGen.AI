@@ -27,8 +27,9 @@ export default function Model3DPanel() {
             3D models
           </h3>
           <p className="text-xs text-slate-400 mt-1 max-w-2xl">
-            Pick a game mesh (textured, rig-ready) or a print mesh (untextured, detailed). Nothing is
-            charged until you confirm the dialog. Rigging, animation, print files and exports live in the 3D Studio.
+            Pick a game mesh (textured, rig-ready) or a print mesh (untextured, detailed). For a tabletop
+            miniature: print mesh, then Make print files (32 mm heroic by default, sized by the character's size
+            category, with a base). Nothing is charged until you confirm the dialog.
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -51,6 +52,7 @@ export default function Model3DPanel() {
           generateHint={lockReady ? '' : 'Generate the front view plus side or back first.'}
           sourceThumbs={[views.front, views.left, views.back].filter(Boolean).map((b) => base64ToDataUrl(b))}
           onGenerate={(profile) => openJob('mesh', { slot: 'lock' }, { profile })}
+          onMakePrint={() => openJob('print', { slot: 'lock' })}
         />
         <Model3DCard
           title="Base pose"
@@ -61,6 +63,7 @@ export default function Model3DPanel() {
           generateHint={mannequinReady ? '' : 'Generate the base pose image first.'}
           sourceThumbs={generatedImages.mannequin ? [base64ToDataUrl(generatedImages.mannequin)] : []}
           onGenerate={(profile) => openJob('mesh', { slot: 'mannequin' }, { profile })}
+          onMakePrint={() => openJob('print', { slot: 'mannequin' })}
         />
       </div>
 

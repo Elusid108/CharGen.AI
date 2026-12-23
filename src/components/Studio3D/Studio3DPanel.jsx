@@ -16,6 +16,7 @@ import {
   getAssetFileUrl,
   isAssetBusy,
   refreshTripoBalanceSilent,
+  resizePrintFiles,
   restoreModelVersion,
   resumeInFlightTripoJobs,
 } from '../../utils/tripoJobs'
@@ -27,6 +28,7 @@ import StatsPanel from './StatsPanel'
 import AssetList from './AssetList'
 import ActionRail from './ActionRail'
 import ExportBundleModal from './ExportBundleModal'
+import { printDefaultsFor } from '../../utils/printSpec'
 
 const DEFAULT_SETTINGS = { gizmoMode: null, snap: false, wireframe: false, skeleton: false, grid: true, exposure: 1 }
 const STATS_KEYS = ['mesh.glb', 'rig.glb']
@@ -43,6 +45,7 @@ export default function Studio3DPanel() {
   const tripoBalance = useCharacterStore((s) => s.tripoBalance)
   const tripoProxyUrl = useCharacterStore((s) => s.tripoProxyUrl)
   const tripoActiveJobs = useCharacterStore((s) => s.tripoActiveJobs)
+  const character = useCharacterStore((s) => s.character)
   const studioFocus = useUiStore((s) => s.studioFocus)
   const clearStudioFocus = useUiStore((s) => s.clearStudioFocus)
   const addToast = useToastStore((s) => s.addToast)
@@ -323,6 +326,15 @@ export default function Studio3DPanel() {
           onRestore={(assetId) => selected && void restoreModelVersion({ slot: selected.slot, outfitId: selected.outfitId, assetId })}
           onDelete={(assetId) => void handleDelete(assetId)}
           onRefreshBalance={() => void refreshTripoBalanceSilent()}
+          printDefaults={record ? printDefaultsFor(selected?.slot === 'concept' ? {} : character, record.printSpec) : null}
+          onResizePrint={async (spec) => {
+            if (!selected) return
+            try {
+              await resizePrintFiles({ ...selected, ...spec })
+            } catch (e) {
+              addToast(e?.message || 'Could not resize the print files.', 'error', 6000)
+            }
+          }}
         />
         </div>
       </aside>

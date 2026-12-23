@@ -10,6 +10,7 @@
 
 import { inferImageMime, extensionForImageMime, stripBase64Prefix, generateId } from './imageUtils'
 import { CONVERT_FORMATS, PRESET_BY_ID, TRIPO_MODELS, DEFAULT_MODEL, modelForEngine, engineForModel } from './tripoEndpoints'
+import { BASE_SIZES_MM, DEFAULT_SCALE_MM, MAX_PRINT_MM, MIN_PRINT_MM } from './printSpec'
 
 export const RECORD_VERSION = 2
 export const LEGACY_ASSET_ID = 'legacy'
@@ -34,9 +35,9 @@ export const JOB_KINDS = ['mesh', 'texture', 'rig', 'retarget', 'convert', 'deci
 export const JOB_STATUSES = ['uploading', 'queued', 'running', 'downloading', 'success', 'failed', 'cancelled', 'expired']
 export const JOB_TERMINAL = new Set(['success', 'failed', 'cancelled', 'expired'])
 
-const FILE_FAMILIES = ['mesh', 'preview', 'rig', 'anim', 'convert', 'lod', 'texture', 'segment', 'complete']
+const FILE_FAMILIES = ['mesh', 'preview', 'rig', 'anim', 'convert', 'lod', 'texture', 'segment', 'complete', 'print']
 const FILE_EXTS = ['glb', 'gltf', 'zip', 'fbx', 'obj', 'stl', '3mf', 'usdz', 'jpg', 'png', 'webp']
-export const FILE_KEY_RE = /^(mesh|preview|rig|anim|convert|lod|texture|segment|complete)(?:\.([A-Za-z0-9-]+))?\.([a-z0-9]+)$/
+export const FILE_KEY_RE = /^(mesh|preview|rig|anim|convert|lod|texture|segment|complete|print)(?:\.([A-Za-z0-9-]+))?\.([a-z0-9]+)$/
 
 export function parseFileKey(key) {
   const m = FILE_KEY_RE.exec(String(key || ''))
@@ -54,6 +55,8 @@ export function isValidFileKey(key) {
     case 'anim': return !!p.arg && !!PRESET_BY_ID[p.arg] && p.ext === 'glb'
     case 'convert': return !!p.arg && !!CONVERT_FORMATS[p.arg] && p.ext !== 'jpg' && p.ext !== 'png' && p.ext !== 'webp'
     case 'lod': return !!p.arg && /^\d+$/.test(p.arg) && p.ext === 'glb'
+    // Tripo's untouched STL, kept so a print can be resized locally without another convert.
+    case 'print': return p.arg === 'source' && p.ext === 'stl'
     case 'texture':
     case 'segment':
     case 'complete':
@@ -134,17 +137,47 @@ function normalizeTransform(raw) {
   }
 }
 
+export const PRINT_SOURCE_KEY = 'print.source.stl'
+
 export function emptyPrintSpec() {
-  return { heightMm: 100, flattenBottom: true, pivotCenterBottom: true }
+  return { heightMm: DEFAULT_SCALE_MM, scaleMm: null, baseMm: 0, flattenBottom: true, pivotCenterBottom: true, measured: null }
 }
 
-function normalizePrintSpec(raw) {
+/** Accepts the pre-1.14 shape ({ heightMm, flattenBottom, pivotCenterBottom }) unchanged. */
+export function normalizePrintSpec(raw) {
   const p = raw && typeof raw === 'object' ? raw : {}
+  const scale = num(p.scaleMm, 0)
+  const base = num(p.baseMm, 0)
   return {
-    heightMm: clamp(Math.round(num(p.heightMm, 100)), 10, 1000),
+    heightMm: clamp(Math.round(num(p.heightMm, DEFAULT_SCALE_MM) * 2) / 2, MIN_PRINT_MM, MAX_PRINT_MM),
+    scaleMm: scale > 0 ? clamp(scale, MIN_PRINT_MM, MAX_PRINT_MM) : null,
+    baseMm: BASE_SIZES_MM.includes(base) ? base : 0,
     flattenBottom: p.flattenBottom !== false,
     pivotCenterBottom: p.pivotCenterBottom !== false,
+    measured: normalizeMeasured(p.measured),
   }
+}
+
+function normalizeMeasured(m) {
+  if (!m || typeof m !== 'object') return null
+  const n = (v) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Number(v) : null)
+  const out = {
+    heightMm: n(m.heightMm),
+    totalHeightMm: n(m.totalHeightMm),
+    widthMm: n(m.widthMm),
+    depthMm: n(m.depthMm),
+    figureWidthMm: n(m.figureWidthMm),
+    figureDepthMm: n(m.figureDepthMm),
+    baseMm: n(m.baseMm) || 0,
+    triangles: n(m.triangles),
+    upAxis: typeof m.upAxis === 'string' ? m.upAxis.slice(0, 4) : null,
+    upMethod: typeof m.upMethod === 'string' ? m.upMethod.slice(0, 16) : null,
+    openEdges: n(m.openEdges),
+    nonManifoldEdges: n(m.nonManifoldEdges),
+    warnings: Array.isArray(m.warnings) ? m.warnings.filter((w) => typeof w === 'string').slice(0, 10) : [],
+    measuredAt: n(m.measuredAt),
+  }
+  return out.heightMm ? out : null
 }
 
 function normalizeJob(raw) {
@@ -424,6 +457,21 @@ export function listSlotAssets(generatedModels, slot, outfitId) {
 }
 
 /** Every record across every slot: [{ slot, outfitId, record, archived }]. */
+/**
+ * Library badge for a saved character's 3D state: 'print' when any current asset has print files,
+ * '3d' when any has a finished mesh, else null. Never throws on old or missing data.
+ */
+export function libraryModelStatus(generatedModels) {
+  let status = null
+  for (const { record, archived } of listAllAssets(generatedModels)) {
+    if (archived) continue
+    const files = record?.files || {}
+    if (files['convert.STL.stl'] || files['convert.3MF.3mf']) return 'print'
+    if (record?.status === 'success' && (files['mesh.glb'] || record.taskId)) status = '3d'
+  }
+  return status
+}
+
 export function listAllAssets(generatedModels) {
   const models = normalizeGeneratedModels(generatedModels)
   const out = []

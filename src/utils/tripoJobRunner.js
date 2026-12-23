@@ -165,6 +165,17 @@ export async function captureFile({ target, fileKey, url, taskId, signal }) {
   return entry
 }
 
+/** Store a file the app produced itself (print finishing, local 3MF). Never touches the network. */
+export async function storeLocalFile({ target, fileKey, blob, taskId = null }) {
+  const record = getAsset(target)
+  const characterId = store().ensureCharacterId()
+  const filename = assetFileName(characterLabel(), record, target.outfitId ? outfitName(target.outfitId) : '', fileKey)
+  await putModelBlob({ characterId, slot: target.slot, outfitId: target.outfitId, kind: fileKey, assetId: target.assetId, blob, mime: mimeForFileKey(fileKey), filename })
+  const entry = fileEntry(fileKey, { stored: true, bytes: blob.size, taskId, mime: mimeForFileKey(fileKey) })
+  patchAsset(target, (rec) => ({ files: { ...rec.files, [fileKey]: entry } }))
+  return entry
+}
+
 /** Kind-specific completion handlers, registered by tripoJobs.js so resume can replay them. */
 export function registerJobHandler(kind, factory) {
   handlers[kind] = factory
