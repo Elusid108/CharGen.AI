@@ -1,5 +1,7 @@
 import { opt, customOpt, naOpt, bodyPartOptions, WEIGHT_RARE } from './shared'
 
+import { SIZE_CATEGORIES } from '../bodyPlans'
+
 export const physicalFieldOptions = {
   silhouette: [
     opt('Lithe', 'Graceful and slender. Every movement is efficient and elegant.', 'a lithe, slender full-body silhouette with long lines and little bulk', 'Takes up little floor. Looks like they could slip through a crowd or a window. Strength, if any, is surprise.'),
@@ -30,6 +32,13 @@ export const physicalFieldOptions = {
     opt('Looming', 'Height plus the feeling of occupying the air above you — not just centimeters.', 'an unusually tall, looming figure who seems to occupy the air above others', 'People step back without knowing why. They may soften on purpose or enjoy the flinch.'),
     customOpt('A custom height.', '', 'Use the custom height as the physical fact in blocking and jokes.'),
   ],
+
+  size_category: Object.entries(SIZE_CATEGORIES).map(([id, sz]) => opt(
+    id,
+    sz.hint,
+    id === 'Medium' ? '' : `${id.toLowerCase()} in size compared to a human`,
+    id === 'Medium' ? 'Human-scale. The world fits.' : 'Scale changes every room they enter.',
+  )),
 
   body_hair: [
     opt('Smooth/Hairless', 'Completely shaven or naturally hairless. Highlights muscle or skin as the story.', 'smooth hairless skin on the body, no visible body hair', 'Grooming is a ritual or a species fact. Stubble is a mood if it ever appears.'),

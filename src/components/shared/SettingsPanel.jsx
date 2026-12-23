@@ -52,6 +52,8 @@ export default function SettingsPanel({ onClose }) {
   const setSelectedTextModel = useCharacterStore(s => s.setSelectedTextModel)
   const setSelectedImageModel = useCharacterStore(s => s.setSelectedImageModel)
   const refreshModels = useCharacterStore(s => s.refreshModels)
+  const showMature = useCharacterStore(s => s.showMature)
+  const setShowMature = useCharacterStore(s => s.setShowMature)
   const addToast = useToastStore(s => s.addToast)
 
   const [keyInput, setKeyInput] = useState(apiKey || '')
@@ -376,6 +378,26 @@ export default function SettingsPanel({ onClose }) {
           </p>
           </div>
         </details>
+
+        {/* Content */}
+        <div className="space-y-2 mb-8">
+          <div className="text-sm font-bold text-slate-400 uppercase tracking-wide">Content</div>
+          <label className="flex items-start gap-3 p-3 bg-slate-800/50 border border-slate-700 rounded-lg cursor-pointer">
+            <input
+              type="checkbox"
+              className="mt-0.5"
+              checked={showMature}
+              onChange={(e) => void setShowMature(e.target.checked)}
+              data-testid="toggle-mature"
+            />
+            <span>
+              <span className="block text-sm text-slate-200">Include mature content</span>
+              <span className="block text-xs text-slate-400">
+                Shows the Mature / Adult sheet, the Thirst profile, romance and locker-room story tones, and Filthy chat heat. Off by default. Turning it off hides that data; nothing is deleted.
+              </span>
+            </span>
+          </label>
+        </div>
 
         {/* Storage Info */}
         <div className="space-y-3">

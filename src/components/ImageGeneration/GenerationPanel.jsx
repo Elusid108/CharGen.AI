@@ -4,6 +4,7 @@ import {
   PenLine, BookOpen, Layers, ArrowLeftRight, Redo, ChevronDown,
 } from 'lucide-react'
 import ImageLightbox from '../shared/ImageLightbox'
+import { MATURE_LENS_IDS, MATURE_TONE_VALUES, effectiveLens, effectivePresentationMode, effectiveStoryTone, withoutMature } from '../../data/mature'
 import { confirmAction } from '../../hooks/useConfirm'
 import { useCharacterStore } from '../../hooks/useCharacter'
 import { useToastStore } from '../../hooks/useToast'
@@ -27,11 +28,11 @@ import SeedControl from '../shared/SeedControl'
 import Model3DPanel from './Model3DPanel'
 
 const IMAGE_TYPES = [
-  { id: 'tpose', label: 'T-Pose Lock', icon: RotateCcw, ratio: '3:4', description: 'Front identity lock', lockBadge: true },
-  { id: 'side', label: 'Side View', icon: ArrowLeftRight, ratio: '3:4', description: 'T-pose from the left' },
-  { id: 'back', label: 'Back View', icon: Redo, ratio: '3:4', description: 'T-pose from behind' },
-  { id: 'profile', label: 'Profile (1:1)', icon: User, ratio: '1:1', description: 'Head & shoulders portrait' },
-  { id: 'mannequin', label: 'Mannequin Base', icon: Shirt, ratio: '3:4', description: 'Relaxed underwear pose' },
+  { id: 'tpose', label: 'Front Lock', icon: RotateCcw, ratio: '3:4', description: 'Reference pose, front', lockBadge: true },
+  { id: 'side', label: 'Side View', icon: ArrowLeftRight, ratio: '3:4', description: 'Reference pose, left' },
+  { id: 'back', label: 'Back View', icon: Redo, ratio: '3:4', description: 'Reference pose, behind' },
+  { id: 'profile', label: 'Profile (1:1)', icon: User, ratio: '1:1', description: 'Portrait' },
+  { id: 'mannequin', label: 'Base Pose', icon: Shirt, ratio: '3:4', description: 'Relaxed, for outfits' },
 ]
 
 const GENERATE_ALL_ORDER = ['tpose', 'side', 'back', 'profile', 'mannequin']
@@ -61,7 +62,10 @@ export default function GenerationPanel() {
   const availableImageModels = useCharacterStore(s => s.availableImageModels)
   const generatedImages = useCharacterStore(s => s.generatedImages)
   const setGeneratedImage = useCharacterStore(s => s.setGeneratedImage)
-  const presentationMode = useCharacterStore(s => s.presentationMode)
+  const showMature = useCharacterStore(s => s.showMature)
+  const presentationMode = effectivePresentationMode(useCharacterStore(s => s.presentationMode), showMature)
+  const storyTones = withoutMature(STORY_TONES, MATURE_TONE_VALUES, showMature, 'value')
+  const lenses = withoutMature(NARRATIVE_LENSES, MATURE_LENS_IDS, showMature)
   const setPresentationMode = useCharacterStore(s => s.setPresentationMode)
   const imagePrefs = useCharacterStore(s => s.imagePrefs)
   const patchImagePrefs = useCharacterStore(s => s.patchImagePrefs)
@@ -128,7 +132,7 @@ export default function GenerationPanel() {
       presentationMode: modeOverride,
       persist = true,
     } = options
-    const mode = modeOverride === 'thirst' ? 'thirst' : (modeOverride === 'canonical' ? 'canonical' : presentationMode)
+    const mode = effectivePresentationMode(modeOverride === 'thirst' ? 'thirst' : (modeOverride === 'canonical' ? 'canonical' : presentationMode), useCharacterStore.getState().showMature)
     const prefs = useCharacterStore.getState().imagePrefs || {}
     const typeConfig = IMAGE_TYPES.find(t => t.id === imageType)
     const canRef = modelSupportsReferenceImages(availableImageModels, selectedImageModel || DEFAULT_IMAGE_MODEL)
@@ -173,15 +177,18 @@ export default function GenerationPanel() {
       return null
     }
     if (!fromBatch && !useCharacterStore.getState().generatedImages?.tpose) {
-      addToast('Use Generate All first so the T-pose lock is created.', 'warning')
+      addToast('Use Generate All first so the front lock is created.', 'warning')
       return null
     }
 
     setGeneratingTypes((prev) => new Set([...prev, 'profile']))
+    const both = useCharacterStore.getState().showMature
     try {
       const results = await Promise.allSettled([
         generateSingleShot('profile', { ...options, presentationMode: 'canonical', persist: false }),
-        generateSingleShot('profile', { ...options, presentationMode: 'thirst', persist: false }),
+        both
+          ? generateSingleShot('profile', { ...options, presentationMode: 'thirst', persist: false })
+          : Promise.resolve(null),
       ])
       const canonical = results[0].status === 'fulfilled' ? results[0].value : null
       const thirst = results[1].status === 'fulfilled' ? results[1].value : null
@@ -193,8 +200,9 @@ export default function GenerationPanel() {
       }
       if (canonical) setGeneratedImage('profileCanonical', canonical)
       if (thirst) setGeneratedImage('profileThirst', thirst)
-      if (canonical || thirst) addToast('Profile (Canonical + Thirst) generated!', 'success')
-      const mode = useCharacterStore.getState().presentationMode
+      if (canonical || thirst) addToast(both ? 'Profile (Canonical + Thirst) generated!' : 'Profile generated!', 'success')
+      if (!both && canonical) setGeneratedImage('profile', canonical)
+      const mode = effectivePresentationMode(useCharacterStore.getState().presentationMode, both)
       return mode === 'thirst' ? thirst : canonical
     } finally {
       setGeneratingTypes((prev) => {
@@ -218,7 +226,7 @@ export default function GenerationPanel() {
       return null
     }
     if (!fromBatch && !useCharacterStore.getState().generatedImages?.tpose) {
-      addToast('Use Generate All first so the T-pose lock is created.', 'warning')
+      addToast('Use Generate All first so the front lock is created.', 'warning')
       return null
     }
 
@@ -252,7 +260,7 @@ export default function GenerationPanel() {
     if (existing.length) {
       const ok = await confirmAction({
         title: 'Replace the current images?',
-        message: `Generate All makes a new T-pose lock and redraws every view. ${existing.length} existing image${existing.length === 1 ? '' : 's'} will be replaced. To change just one, use its own Regenerate button.`,
+        message: `Generate All makes a new front lock and redraws every view. ${existing.length} existing image${existing.length === 1 ? '' : 's'} will be replaced. To change just one, use its own Regenerate button.`,
         confirmLabel: 'Replace all',
       })
       if (ok !== 'confirm') return
@@ -275,12 +283,19 @@ export default function GenerationPanel() {
     }
   }
 
+  const pickLens = () => {
+    let id = pickNarrativeLens(effectiveLens(storyLens, showMature))
+    // A random pick may land on a mature lens; fall back to the first neutral one.
+    if (effectiveLens(id, showMature) !== id) id = lenses.find((l) => l.id !== 'random')?.id || 'wanted'
+    return id
+  }
+
   const writeBackstory = async (selectedHook = '') => {
-    const lensId = pickNarrativeLens(storyLens)
+    const lensId = pickLens()
     setLastLensUsed(lensId)
     const result = await callGenerateBackstory(apiKey, character, {
       length: storyLength,
-      tone: storyTone,
+      tone: effectiveStoryTone(storyTone, showMature),
       genre: storyGenre,
       lensId,
       selectedHook,
@@ -301,10 +316,10 @@ export default function GenerationPanel() {
     if (hooksFirst && storyHooks.length === 0) {
       setGeneratingHooks(true)
       try {
-        const lensId = pickNarrativeLens(storyLens)
+        const lensId = pickLens()
         setLastLensUsed(lensId)
         const { hooks } = await generateNarrativeHooks(apiKey, character, {
-          tone: storyTone,
+          tone: effectiveStoryTone(storyTone, showMature),
           genre: storyGenre,
           lensId,
           modelId: selectedTextModel,
@@ -410,9 +425,9 @@ export default function GenerationPanel() {
               </div>
             </div>
             <ol className="text-xs text-slate-400 space-y-1 list-decimal list-inside">
-              <li><span className="text-slate-300">Generate All</span> first. It draws the front T-pose, which locks the look, then every other view to match.</li>
+              <li><span className="text-slate-300">Generate All</span> first. It draws the front reference pose (a T-pose for humanoids, a square stance for creatures), which locks the look, then every other view to match.</li>
               <li>Regenerate any single view after that from its card.</li>
-              <li>The mannequin is the base the Wardrobe dresses; the turnaround feeds 3D models below.</li>
+              <li>The base pose is what the Wardrobe dresses; the front, side and back views feed 3D models below.</li>
             </ol>
             <p className="text-[11px] text-slate-400 mt-2">Style, lighting, mood, exclude and seed save with the character.</p>
           </div>
@@ -446,7 +461,7 @@ export default function GenerationPanel() {
             onGenerate={() => handleGenerateImage(type.id)}
             onDownload={() => handleDownload('profile')}
             onFullscreen={() => setFullscreenImage(generatedImages.profile)}
-            headerExtra={(
+            headerExtra={showMature ? (
               <div className="flex rounded-lg border border-slate-700 overflow-hidden shrink-0">
                 <button
                   type="button"
@@ -471,7 +486,7 @@ export default function GenerationPanel() {
                   Thirst
                 </button>
               </div>
-            )}
+            ) : null}
           />
         ))}
       </div>
@@ -513,8 +528,8 @@ export default function GenerationPanel() {
           </div>
           <div>
             <label className="section-heading mb-1 block">Tone</label>
-            <select value={storyTone} onChange={e => setStoryTone(e.target.value)} className="input-field w-full text-xs">
-              {STORY_TONES.map((s, i) => <option key={i} value={s.value}>{s.label}</option>)}
+            <select value={effectiveStoryTone(storyTone, showMature)} onChange={e => setStoryTone(e.target.value)} className="input-field w-full text-xs">
+              {storyTones.map((s, i) => <option key={i} value={s.value}>{s.label}</option>)}
             </select>
           </div>
           <div>
@@ -539,8 +554,8 @@ export default function GenerationPanel() {
           </div>
           <div>
             <label className="section-heading mb-1 block">Lens</label>
-            <select value={storyLens} onChange={e => setStoryLens(e.target.value)} className="input-field w-full text-xs">
-              {NARRATIVE_LENSES.map((lens) => (
+            <select value={effectiveLens(storyLens, showMature)} onChange={e => setStoryLens(e.target.value)} className="input-field w-full text-xs">
+              {lenses.map((lens) => (
                 <option key={lens.id} value={lens.id}>{lens.label}</option>
               ))}
             </select>
@@ -746,7 +761,7 @@ function ImageCard({ type, image, isGenerating, onGenerate, onDownload, onFullsc
         <button
           onClick={onGenerate}
           disabled={isGenerating || generateBlocked}
-          title={generateBlocked ? 'Use Generate All first so the T-pose lock is created.' : undefined}
+          title={generateBlocked ? 'Use Generate All first so the front lock is created.' : undefined}
           className="w-full py-2 bg-purple-600/20 hover:bg-purple-600/40 text-purple-300 rounded-lg text-sm font-medium transition-colors disabled:opacity-50 disabled:hover:bg-purple-600/20 border border-purple-900/30"
         >
           {isGenerating ? 'Generating...' : generateBlocked ? 'Generate All first' : image ? 'Regenerate' : 'Generate'}

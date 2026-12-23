@@ -12,6 +12,7 @@ import MotionPanel from './components/Motion/MotionPanel'
 import Studio3DPanel from './components/Studio3D/Studio3DPanel'
 import HistoryPanel from './components/CharacterSheet/HistoryPanel'
 import { FORM_TAB_IDS } from './data/sheetTabs'
+import { MATURE_TAB_IDS } from './data/mature'
 import SettingsPanel from './components/shared/SettingsPanel'
 import ToastContainer from './components/shared/ToastContainer'
 import { ConfirmHost } from './hooks/useConfirm'
@@ -31,6 +32,11 @@ export default function App() {
   const tripoApiKey = useCharacterStore(s => s.tripoApiKey)
   const characterId = useCharacterStore(s => s.characterId)
   const settingsReady = useCharacterStore(s => s.settingsReady)
+  const showMature = useCharacterStore(s => s.showMature)
+
+  useEffect(() => {
+    if (!showMature && MATURE_TAB_IDS.includes(currentTab)) setCurrentTab('identity')
+  }, [showMature, currentTab, setCurrentTab])
   const [showSettings, setShowSettings] = useState(false)
 
   // First launch: open Settings once so the key field is easy to find. It can always be closed;

@@ -23,6 +23,7 @@ import {
 import { oceanWeightMultiplier, deriveFromOcean, OCEAN_IDS, OCEAN_DERIVED_IDS } from '../data/options/oceanDerivation'
 import { localCustomText } from '../data/customPools'
 import { mathRng } from './rng'
+import { defaultBodyPlanForSpecies, defaultSizeFor } from '../data/bodyPlans'
 
 function buildFieldById() {
   const map = {}
@@ -36,8 +37,8 @@ function buildFieldById() {
 
 export const FIELD_BY_ID = buildFieldById()
 
-/** Owned by correlations, never rolled directly. */
-export const DERIVED_FIELD_IDS = new Set(['aging', 'battery', ...OCEAN_DERIVED_IDS])
+/** Owned by correlations, never rolled directly. Body plan and size follow species/height with no RNG draw. */
+export const DERIVED_FIELD_IDS = new Set(['aging', 'battery', 'body_plan', 'size_category', ...OCEAN_DERIVED_IDS])
 /** Rolled before the rest of their section so derived/affinity-weighted fields can read them. */
 export const ROLL_FIRST = [...OCEAN_IDS]
 const BELL_RANGE_FIELDS = new Set(OCEAN_IDS)
@@ -156,6 +157,14 @@ export function applyRandomizeCorrelations(next, lockedFields, hints = {}, rng =
 
   if (touched('aging', 'age', 'species') && !locked('aging') && out.age !== '' && out.age != null) {
     out.aging = apparentAgeFromChronological(out.age, out.species, rng)
+  }
+
+  // Deterministic (no draws), so adding these fields did not shift any existing seed.
+  if (touched('body_plan', 'species') && !locked('body_plan')) {
+    out.body_plan = defaultBodyPlanForSpecies(out.species)
+  }
+  if (touched('size_category', 'species', 'height') && !locked('size_category')) {
+    out.size_category = defaultSizeFor(out)
   }
 
   const template = SILHOUETTE_TEMPLATES[out.silhouette]

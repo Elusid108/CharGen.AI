@@ -6,6 +6,7 @@ import {
 } from 'lucide-react'
 import { APP_VERSION } from '../../appVersion'
 import { SHEET_TABS } from '../../data/sheetTabs'
+import { MATURE_TAB_IDS, withoutMature } from '../../data/mature'
 import { randomSeed } from '../../utils/rng'
 import SeedControl from './SeedControl'
 import { useCharacterStore } from '../../hooks/useCharacter'
@@ -40,6 +41,8 @@ export default function Sidebar({ currentTab, onTabChange, sidebarOpen, onToggle
   const toggleSeedLock = useCharacterStore(s => s.toggleSeedLock)
   const isGenerating = useCharacterStore(s => s.isGenerating)
   const character = useCharacterStore(s => s.character)
+  const showMature = useCharacterStore(s => s.showMature)
+  const sheetTabs = withoutMature(SHEET_TABS, MATURE_TAB_IDS, showMature)
   const addToast = useToastStore(s => s.addToast)
   const [isSaving, setIsSaving] = useState(false)
   const [showSeed, setShowSeed] = useState(false)
@@ -117,7 +120,7 @@ export default function Sidebar({ currentTab, onTabChange, sidebarOpen, onToggle
         <div className="px-4 mb-1 mt-1">
           <span className="text-[11px] font-bold text-slate-400 uppercase tracking-widest">Character</span>
         </div>
-        {SHEET_TABS.map((tab) => {
+        {sheetTabs.map((tab) => {
           const Icon = ICON_MAP[tab.icon] || Fingerprint
           const isActive = currentTab === tab.id
           return (

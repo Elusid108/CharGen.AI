@@ -23,6 +23,7 @@ import {
   startTextureJob,
 } from '../utils/tripoJobs'
 import TripoOptionsModal from '../components/Studio3D/TripoOptionsModal'
+import { rigTypeForCharacter } from '../data/bodyPlans'
 
 const STARTERS = {
   mesh: startMeshJob,
@@ -93,13 +94,16 @@ export function useTripoJobs({ stats = null } = {}) {
       addToast('Generate a 3D mesh first.', 'warning')
       return
     }
+    // Concept (text) meshes are not the sheet's body, so they keep auto-detect.
+    const planRig = slot === 'concept' ? null : rigTypeForCharacter(useCharacterStore.getState().character)
     const ctx = {
       slot,
       outfitId,
       source: sourceForSlot(slot),
       record,
       hasRig: !!record?.rig?.taskId,
-      rigType: record?.rig?.type || 'biped',
+      rigType: record?.rig?.type || planRig || 'biped',
+      suggestedRigType: planRig && planRig !== 'biped' ? planRig : null,
       stats: stats && stats.forFileKey ? stats : record?.stats || stats || null,
       profile: record?.profile || 'animation',
     }

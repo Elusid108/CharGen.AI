@@ -13,6 +13,7 @@ import {
 import { selectDisplay } from '../../utils/selectDisplay'
 import { compileImageLine } from '../../utils/compileCharacter'
 import { composeChatSystemPrompt, CHAT_OPENERS, CHAT_HEATS } from '../../utils/chatPrompt'
+import { MATURE_HEAT_IDS, effectiveChatHeat, effectivePresentationMode, withoutMature } from '../../data/mature'
 import {
   parseReplyBlocks,
   stripProtocolTags,
@@ -93,7 +94,8 @@ export default function ChatPanel() {
   const selectedImageModel = useCharacterStore((s) => s.selectedImageModel)
   const availableImageModels = useCharacterStore((s) => s.availableImageModels)
   const generatedImages = useCharacterStore((s) => s.generatedImages)
-  const presentationMode = useCharacterStore((s) => s.presentationMode)
+  const showMature = useCharacterStore((s) => s.showMature)
+  const presentationMode = effectivePresentationMode(useCharacterStore((s) => s.presentationMode), showMature)
   const imagePrefs = useCharacterStore((s) => s.imagePrefs)
   const backstory = useCharacterStore((s) => s.backstory)
   const chatCanon = useCharacterStore((s) => s.chatCanon)
@@ -162,14 +164,14 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
       character,
       chatCanon,
       backstory,
-      settings,
+      settings: { ...settings, heat: effectiveChatHeat(settings.heat, showMature) },
       visualLine: visualLine(character, worn?.outfit),
       situation,
       wardrobeBlock: `[WARDROBE]\nSaved looks (use the w-id tags):\n${wardrobeLines}`,
       photoBlock: `[PHOTO MEMORY]\nRecent photos they can ask you to pull up or edit:\n${photoLines}`,
       ledger,
     })
-  }, [character, chatCanon, backstory, settings, wardrobe, photos, chat?.ui, presence, ledger])
+  }, [character, chatCanon, backstory, settings, wardrobe, photos, chat?.ui, presence, ledger, showMature])
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -203,7 +205,7 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
       presentationMode,
     )
     if (!lock) {
-      addToast('Generate a profile or T-pose lock first so photos can match their face.', 'warning')
+      addToast('Generate a profile or front lock first so photos can match their face.', 'warning')
       return null
     }
     const modelId = selectedImageModel || DEFAULT_IMAGE_MODEL
@@ -599,11 +601,11 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
             <div>
               <label className="section-heading mb-1 block">Heat</label>
               <select
-                value={settings.heat || 'flirty'}
+                value={effectiveChatHeat(settings.heat, showMature)}
                 onChange={(e) => updateChatSettings({ heat: e.target.value })}
                 className="input-field w-full text-xs"
               >
-                {CHAT_HEATS.map((h) => (
+                {withoutMature(CHAT_HEATS, MATURE_HEAT_IDS, showMature).map((h) => (
                   <option key={h.id} value={h.id}>{h.label}</option>
                 ))}
               </select>
@@ -636,7 +638,7 @@ ${presence === 'inperson' ? 'If you are working on a car / in a shop / on a job 
               />
             </div>
             <p className="sm:col-span-3 text-[11px] text-slate-400">
-              Filthy heat can use Mature sheet details. Photos follow Generation Studio art style and Canonical / Thirst.
+              {showMature ? 'Filthy heat can use Mature sheet details. Photos follow Generation Studio art style and Canonical / Thirst.' : 'Photos follow the Generation Studio art style.'}
             </p>
           </div>
         )}

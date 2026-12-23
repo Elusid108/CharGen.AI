@@ -24,6 +24,13 @@ describe('tripoJobSchemas', () => {
     expect(changedAdvancedCount('mesh', { ...v, quad: true }, ctx)).toBe(1)
   })
 
+  it('rig defaults to the body plan skeleton for non-humanoids', () => {
+    expect(defaultJobValues('rig', {}).rigType).toBe('auto')
+    const quad = defaultJobValues('rig', { suggestedRigType: 'quadruped' })
+    expect(quad.rigType).toBe('quadruped')
+    expect(quad.spec).toBe('tripo')
+  })
+
   it('convert keeps format, animation and print height basic', () => {
     const ctx = { hasRig: true }
     const v = applyJobValue('convert', defaultJobValues('convert', ctx), 'format', 'STL')

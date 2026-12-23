@@ -29,6 +29,7 @@ export const CHARACTER_SECTIONS = {
       select('genre', 'Genre Prior'),
       select('species', 'Species'),
       customText('species_custom', 'Custom Species', 'species', 'Describe species...'),
+      select('body_plan', 'Body Plan'),
       select('sex', 'Biological Sex'),
       select('gender', 'Gender Identity'),
       select('gender_expression', 'Gender Expression'),
@@ -70,6 +71,7 @@ export const CHARACTER_SECTIONS = {
       customText('silhouette_custom', 'Custom Silhouette', 'silhouette', 'Overall body architecture...'),
       select('height', 'Height'),
       customText('height_custom', 'Custom Height', 'height', 'E.g., 6\'4", impossibly tall, variable...'),
+      select('size_category', 'Size Category'),
       { id: 'body_softness', label: 'Softness / Body Fat', type: 'range', min: 0, max: 100, default: 40 },
       { id: 'muscle_def', label: 'Muscle Definition', type: 'range', min: 0, max: 100, default: 30 },
       { id: 'vascularity', label: 'Vascularity (Veins)', type: 'range', min: 0, max: 100, default: 15 },
@@ -231,8 +233,8 @@ export const CHARACTER_SECTIONS = {
   },
 }
 
-/** Persist this on every library save. Bump when generatedImages, generatedModels, motion, ledger, or attribute shape changes. v12 = 3D asset records v2. */
-export const CHARACTER_SCHEMA_VERSION = 12
+/** Persist this on every library save. Bump when generatedImages, generatedModels, motion, ledger, or attribute shape changes. v12 = 3D asset records v2. v13 = body_plan + size_category attributes. */
+export const CHARACTER_SCHEMA_VERSION = 13
 
 export function emptyGeneratedImages() {
   return {

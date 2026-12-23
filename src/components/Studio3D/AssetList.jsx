@@ -5,7 +5,7 @@ import { assetStatusLabel } from '../../utils/studioFiles'
 import { profileBadge } from '../../utils/meshProfiles'
 
 const BASE_SLOTS = [
-  { slot: 'lock', label: 'Turnaround lock', hint: 'Front + side/back T-pose → multiview' },
+  { slot: 'lock', label: 'Turnaround lock', hint: 'Front + side/back views → multiview' },
   { slot: 'mannequin', label: 'Mannequin', hint: 'Single relaxed image' },
   { slot: 'concept', label: 'Concept (text)', hint: 'Prompt → model, no images' },
 ]

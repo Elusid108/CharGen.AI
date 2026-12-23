@@ -170,7 +170,7 @@ export function defaultJobValues(kind, ctx = {}, preset = {}) {
     case 'texture':
       return { prompt: '', textureQuality: 'detailed', textureAlignment: 'original_image', ...preset }
     case 'rig':
-      return { rigType: 'auto', spec: 'mixamo', outFormat: 'glb', ...preset }
+      return { rigType: ctx.suggestedRigType || 'auto', spec: ctx.suggestedRigType ? 'tripo' : 'mixamo', outFormat: 'glb', ...preset }
     case 'retarget':
       return { presets: [], ...preset }
     case 'convert':

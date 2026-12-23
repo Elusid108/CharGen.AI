@@ -21,6 +21,7 @@ import {
   MOTION_SCRIPT_SCHEMA_VERSION,
 } from './motionScript'
 import { DEFAULT_RIG_PROFILE, supportedExpressionIds, supportedGestureIds } from '../data/rigProfiles'
+import { bodyPlanInfo, bodyPlanOf, fieldAppliesTo, isHumanoidPlan, sizeOf } from '../data/bodyPlans'
 
 // --- Text Generation (Gemini) ---
 
@@ -408,6 +409,12 @@ function clothingPromptLines(c, { clothingMode, outfitOverride }) {
   }
 
   if (clothingMode === 'none') {
+    if (!bodyPlanInfo(c).wearsClothes || /construct|golem|android|cyborg|ooze|elemental/i.test(String(c.species || ''))) {
+      return [
+        'No clothing, armour or gear: show the natural body surface (hide, scales, fur, chitin, stone, metal or substance) exactly as described.',
+        'This is a technical body-reference shot for identity lock.',
+      ]
+    }
     return [
       'Clothing and coverage (must match exactly): simple fitted underwear or briefs only. No shirt, no outerwear, no costume.',
       'This is a technical body-reference shot for identity lock and outfit design.',
@@ -485,7 +492,11 @@ export function buildDetailedPhysicalPrompt(characterState, options = {}) {
   if (gender === 'Man' || gender === 'Transgender Man') opener += ', a man'
   else if (gender === 'Woman' || gender === 'Transgender Woman') opener += ', a woman'
   else if (gender && gender !== 'Custom') opener += `, ${gender}`
-  if (sex && sex !== 'Non-Applicable') opener += `, ${sex} anatomy`
+  const plan = bodyPlanInfo(c)
+  if (plan.phrase) opener += `, with ${plan.phrase}`
+  const size = sizeOf(c)
+  if (size !== 'Medium') opener += `, ${size.toLowerCase()} size`
+  if (sex && sex !== 'Non-Applicable' && sex !== 'None/Construct' && plan.humanLimbs) opener += `, ${sex} anatomy`
   if (age) opener += `, chronological age ${age}`
   if (apparent) opener += `, apparent age around ${apparent}`
   parts.push(`${opener}.`)
@@ -495,6 +506,8 @@ export function buildDetailedPhysicalPrompt(characterState, options = {}) {
 
   const pushSelectLine = (field, wrapSilhouette = false) => {
     if (field.conditional || field.type !== 'select') return
+    if (field.id === 'body_plan' || field.id === 'size_category') return
+    if (!fieldAppliesTo(field.id, c)) return
     const display = selectDisplay(c, field.id)
     if ((field.id === 'mustache' || field.id === 'beard') && groomingLineRejected(display)) return
     if (field.id === 'body_hair' && (display === 'N/A (Non-Human)' || bodyDetail === 'silhouette')) return
@@ -531,6 +544,7 @@ export function buildDetailedPhysicalPrompt(characterState, options = {}) {
       return
     }
     if (field.type === 'range') {
+      if (!plan.humanLimbs && (field.id === 'vascularity')) return
       const line = compileImageLine(field.id, c, extra)
       if (line) parts.push(line)
     }
@@ -547,7 +561,7 @@ export function buildDetailedPhysicalPrompt(characterState, options = {}) {
 const IDENTITY_LOCK_INSTRUCTION =
   'IDENTITY LOCK: The attached image is the canonical appearance of this exact character. ' +
   'Match face, body, skin, hair, and proportions exactly. Change only pose, camera framing, or clothing as specified. ' +
-  'Do not invent a different person.'
+  'Do not invent a different character.'
 
 const BACK_IDENTITY_LOCK_FRONT =
   'IDENTITY LOCK (REAR VIEW): The attached image is the SAME person (skin, hair, musculature, wing/tail type). ' +
@@ -649,15 +663,53 @@ export function buildImagePrompt(character, imageType = 'profile', styleModifier
     parts.push(`Their facial expression conveys a ${character.personality} demeanor.`)
   }
 
-  switch (imageType) {
+  const plan = bodyPlanInfo(character)
+  const humanoid = isHumanoidPlan(character)
+  const headless = bodyPlanOf(character) === 'Amorphous'
+  switch (humanoid ? imageType : `creature:${imageType}`) {
+    case 'creature:profile':
+      parts.push(headless
+        ? 'Framing: Close portrait of the most expressive part of the creature, 1:1 square aspect ratio. Solid dark background.'
+        : 'Framing: Head portrait of the creature, 1:1 square aspect ratio. Solid dark background.')
+      break
+    case 'creature:tpose':
+      parts.push(
+        `Framing: Single creature, full body, camera facing the FRONT. ${plan.pose} ` +
+        'Whole body in frame with margin. One figure only — not a three-view sheet. ' +
+        'Clean neutral grey background. Technical creature design / identity-lock FRONT reference.'
+      )
+      break
+    case 'creature:side':
+      parts.push(
+        `Framing: Single creature, full body, STRICT left-side view (90 degrees), camera on its left. ${plan.pose} ` +
+        'True side silhouette showing the full length of the body. One figure only. Not front-facing. ' +
+        'Clean neutral grey background. Technical creature design / identity-lock SIDE reference.'
+      )
+      break
+    case 'creature:back':
+      parts.push(
+        `Framing: Single creature, full body, STRICT rear view (180 degrees), camera behind it. ${plan.pose} ` +
+        'Show the back and top of the body; the face is not visible. One figure only. Not front-facing. ' +
+        'Clean neutral grey background. Technical creature design / identity-lock BACK reference.'
+      )
+      break
+    case 'creature:mannequin':
+      parts.push(
+        `Framing: Full body, ${plan.relaxedPose}. Clean solid light grey background. ` +
+        'A neutral reference of the bare body for designing gear, barding or harness onto. ' +
+        'Same body as the identity lock; only the pose changes.'
+      )
+      break
+    case 'creature:outfit':
+      parts.push(`Framing: Full body, ${plan.relaxedPose}, showing all of the gear clearly. Solid dark background.`)
+      break
     case 'profile':
       parts.push('Framing: Head and shoulders portrait, 1:1 square aspect ratio. Solid dark background.')
       break
     case 'tpose':
       parts.push(
         'Framing: Single character, full body, camera facing the front only. ' +
-        'Symmetrical T-pose: both arms extended straight out to the sides, palms facing forward, ' +
-        'legs shoulder-width apart, standing centered. One figure only — not a three-view sheet. ' +
+        `${plan.pose} One figure only — not a three-view sheet. ` +
         'Clean neutral grey background. Technical character design / identity-lock FRONT reference.'
       )
       break
@@ -689,7 +741,7 @@ export function buildImagePrompt(character, imageType = 'profile', styleModifier
       break
     case 'mannequin':
       parts.push(
-        'Framing: Full body, neutral standing pose (not a T-pose) wearing only simple fitted underwear/briefs. ' +
+        `Framing: Full body, ${plan.relaxedPose}${plan.wearsClothes ? ' wearing only simple fitted underwear/briefs' : ''}. ` +
         'Arms relaxed at the sides or loosely at rest. Clean solid light grey background. ' +
         'Like a mannequin or dress-up doll reference for designing outfits onto. ' +
         'Same body as the identity lock; only the pose changes.'
@@ -703,6 +755,10 @@ export function buildImagePrompt(character, imageType = 'profile', styleModifier
       break
     default:
       parts.push('Solid dark cinematic background.')
+  }
+  if (!humanoid && (imageType === 'side' || imageType === 'back')) {
+    const dorsal = dorsalCameraNotes(imageType, character)
+    if (dorsal) parts.push(dorsal)
   }
 
   let styleStr = 'Style: High quality digital concept art, 8k resolution, detailed.'
